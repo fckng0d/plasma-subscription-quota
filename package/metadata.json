@@ -6,15 +6,17 @@
                 "Name": "Subscription Quota"
             }
         ],
+        "BugReportUrl": "https://github.com/fckng0d/plasma-subscription-quota/issues",
         "Category": "System Information",
-        "Description": "Остаток лимитов подписок: OpenCode Go, ChatGPT и другие",
-        "Description[en]": "Remaining subscription limits: OpenCode Go, ChatGPT and others",
+        "Description": "Remaining subscription limits: OpenCode, ChatGPT and others",
+        "Description[ru]": "Остаток лимитов подписок: OpenCode, ChatGPT и другие",
         "Icon": "speedometer",
         "Id": "org.subscription.quota",
         "License": "MIT",
         "Name": "Subscription Quota",
         "Name[ru]": "Лимиты подписок",
-        "Version": "1.2"
+        "Version": "1.3.0",
+        "Website": "https://github.com/fckng0d/plasma-subscription-quota"
     },
     "X-Plasma-API-Minimum-Version": "6.0"
 }
