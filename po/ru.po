@@ -568,3 +568,15 @@ msgstr "Открыть настройки"
 
 msgid "Sign-in failed"
 msgstr "Не удалось войти"
+
+msgid "Notifications"
+msgstr "Уведомления"
+
+msgid "Low quota"
+msgstr "Низкий лимит"
+
+msgid "Quota reset"
+msgstr "Лимит сброшен"
+
+msgid "%1% left"
+msgstr "%1% осталось"

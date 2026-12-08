@@ -19,6 +19,7 @@ automatic or manual refresh.
 - Configurable panel layout, bar width, font scales and colors.
 - Popup with per-provider update times and reset countdowns.
 - Automatic refresh with per-provider intervals, or manual-only mode.
+- Optional low-quota and reset notifications, configured per provider.
 - Interface language: automatic from the system locale, Russian or English.
 - Connections are stored separately from the widget settings.
 
@@ -28,6 +29,7 @@ automatic or manual refresh.
 - Python 3.9 or newer.
 - `bash`, `curl`, `jq`, `flock`.
 - `nmcli` is optional and used only when NetworkManager is available.
+- `notify-send` (libnotify) is optional and used only for desktop notifications.
 
 The widget does not work on Plasma 5.
 

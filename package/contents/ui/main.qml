@@ -76,6 +76,61 @@ PlasmoidItem {
         loginRunner.connectSource("python3 " + shq(root.loginPath));
     }
 
+    function notificationBody(connection, key, window) {
+        return root.connectionLabel(connection) + " · " + root.windowTitle(key)
+            + ": " + root.trf("%1% left", window.left);
+    }
+
+    function sendNotification(title, body) {
+        var command = "notify-send -a " + shq("Subscription Quota") + " -i speedometer "
+            + shq(title) + " " + shq(body);
+        notifyRunner.connectSource(command);
+    }
+
+    function checkNotifications() {
+        if (!data || !data.connections) return;
+        var firstRun = !root.notificationsPrimed;
+        for (var i = 0; i < data.connections.length; i++) {
+            var connection = data.connections[i];
+            if (!connection.windows) continue;
+            var settings = providerConfig(connection.provider);
+            var keys = Object.keys(connection.windows);
+            for (var j = 0; j < keys.length; j++) {
+                var key = keys[j];
+                var window = connection.windows[key];
+                if (!window) continue;
+                if (settings.notifyLow && window.left >= 0) {
+                    var lowKey = "low:" + connection.id + ":" + key;
+                    if (window.left <= settings.notifyLowPercent) {
+                        if (!root.notifiedKeys[lowKey]) {
+                            root.notifiedKeys[lowKey] = true;
+                            if (!firstRun) {
+                                root.sendNotification(root.tr("Low quota"),
+                                    root.notificationBody(connection, key, window));
+                            }
+                        }
+                    } else if (root.notifiedKeys[lowKey]) {
+                        delete root.notifiedKeys[lowKey];
+                    }
+                }
+                var resetKey = "reset:" + connection.id + ":" + key;
+                var nextReset = window.resets_at || "";
+                var previousReset = root.lastResetTimes[resetKey] || "";
+                if (!firstRun && settings.notifyReset && previousReset && nextReset && previousReset !== nextReset) {
+                    var previousMs = new Date(previousReset).getTime();
+                    var nextMs = new Date(nextReset).getTime();
+                    if (!isNaN(previousMs) && !isNaN(nextMs)
+                            && previousMs <= root.nowMs && nextMs > root.nowMs) {
+                        root.sendNotification(root.tr("Quota reset"),
+                            root.connectionLabel(connection) + " · " + root.windowTitle(key));
+                    }
+                }
+                root.lastResetTimes[resetKey] = nextReset;
+            }
+        }
+        root.notificationsPrimed = true;
+    }
+
 
     readonly property string scriptsDir: {
         var url = String(Qt.resolvedUrl("../scripts/"));
@@ -113,6 +168,9 @@ PlasmoidItem {
     property double dataRevision: 0
     property bool loginBusy: false
     property string loginError: ""
+    property var notifiedKeys: ({})
+    property var lastResetTimes: ({})
+    property bool notificationsPrimed: false
 
     readonly property var connectionLabelsMap: {
         var raw = Plasmoid.configuration.connectionLabels;
@@ -327,7 +385,10 @@ PlasmoidItem {
                 windowLabels: {},
                 panelCaption: true,
                 panelBar: true,
-                panelReset: false
+                panelReset: false,
+                notifyLow: false,
+                notifyLowPercent: 20,
+                notifyReset: false
             };
         }
         return {
@@ -338,7 +399,10 @@ PlasmoidItem {
             windowLabels: {},
             panelCaption: true,
             panelBar: true,
-            panelReset: false
+            panelReset: false,
+            notifyLow: false,
+            notifyLowPercent: 20,
+            notifyReset: false
         };
     }
 
@@ -362,7 +426,14 @@ PlasmoidItem {
                 ? configured.panelBar === true : defaults.panelBar,
             panelReset: configured.panelReset !== undefined
                 ? configured.panelReset === true : defaults.panelReset,
-            panelLabel: configured.panelLabel || ""
+            panelLabel: configured.panelLabel || "",
+            notifyLow: configured.notifyLow !== undefined
+                ? configured.notifyLow === true : defaults.notifyLow,
+            notifyLowPercent: isNaN(Number(configured.notifyLowPercent))
+                ? defaults.notifyLowPercent
+                : Math.max(1, Math.min(100, Number(configured.notifyLowPercent))),
+            notifyReset: configured.notifyReset !== undefined
+                ? configured.notifyReset === true : defaults.notifyReset
         };
         return result;
     }
@@ -779,6 +850,7 @@ PlasmoidItem {
                     root.lastUpdate = Qt.formatDateTime(checked, "HH:mm");
                     root.lastCheckedMs = checked.getTime();
                 }
+                root.checkNotifications();
             }
             if (parsed.errors && parsed.errors.length > 0) {
                 root.lastError = root.scriptErrorText(parsed.errors[0]);
@@ -846,6 +918,15 @@ PlasmoidItem {
             } else {
                 root.loginError = root.signInErrorText(err || out);
             }
+        }
+    }
+
+    P5Support.DataSource {
+        id: notifyRunner
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            disconnectSource(source);
         }
     }
 

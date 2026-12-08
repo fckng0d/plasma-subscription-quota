@@ -185,5 +185,9 @@ var table = {
   "Signed in": "Вход выполнен",
   "Sign in again": "Войти заново",
   "Open settings": "Открыть настройки",
-  "Sign-in failed": "Не удалось войти"
+  "Sign-in failed": "Не удалось войти",
+  "Notifications": "Уведомления",
+  "Low quota": "Низкий лимит",
+  "Quota reset": "Лимит сброшен",
+  "%1% left": "%1% осталось"
 };

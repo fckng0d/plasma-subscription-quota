@@ -103,6 +103,9 @@ KCM.SimpleKCM {
             "panelBar": true,
             "panelReset": false,
             "panelLabel": "",
+            "notifyLow": false,
+            "notifyLowPercent": 20,
+            "notifyReset": false,
         },
         "openai": {
             "panelWindow": "weekly",
@@ -114,6 +117,9 @@ KCM.SimpleKCM {
             "panelBar": true,
             "panelReset": false,
             "panelLabel": "",
+            "notifyLow": false,
+            "notifyLowPercent": 20,
+            "notifyReset": false,
         }
     })
 
@@ -246,6 +252,11 @@ KCM.SimpleKCM {
         page.providerDisplay = next;
         page.displayRevision++;
         page.cfg_providerDisplay = JSON.stringify(next);
+    }
+
+    function notifyThreshold(provider) {
+        var value = Number(page.displayValue(provider, "notifyLowPercent"));
+        return isNaN(value) ? 20 : Math.max(1, Math.min(100, value));
     }
 
     function notifyWidget() {
@@ -997,6 +1008,37 @@ KCM.SimpleKCM {
                             onClicked: page.toggleWindow("opencode-go", "monthly", checked)
                         }
                     }
+
+                    Label {
+                        text: page.tr("Notifications")
+                        Layout.preferredWidth: 150
+                        horizontalAlignment: Text.AlignRight
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.7
+                    }
+                    RowLayout {
+                        spacing: 10
+                        CheckBox {
+                            id: opencodeNotifyLow
+                            text: page.tr("Low quota")
+                            checked: page.displayValue("opencode-go", "notifyLow") === true
+                            onClicked: page.updateDisplay("opencode-go", "notifyLow", checked)
+                        }
+                        NoWheelSpinBox {
+                            Layout.preferredWidth: 90
+                            from: 1
+                            to: 100
+                            value: page.notifyThreshold("opencode-go")
+                            enabled: opencodeNotifyLow.checked
+                            textFromValue: function (value) { return value + "%"; }
+                            onValueModified: page.updateDisplay("opencode-go", "notifyLowPercent", value)
+                        }
+                        CheckBox {
+                            text: page.tr("Reset")
+                            checked: page.displayValue("opencode-go", "notifyReset") === true
+                            onClicked: page.updateDisplay("opencode-go", "notifyReset", checked)
+                        }
+                    }
                 }
             }
         }
@@ -1122,6 +1164,37 @@ KCM.SimpleKCM {
                             text: page.tr("Week")
                             checked: page.windowChecked("openai", "weekly")
                             onClicked: page.toggleWindow("openai", "weekly", checked)
+                        }
+                    }
+
+                    Label {
+                        text: page.tr("Notifications")
+                        Layout.preferredWidth: 150
+                        horizontalAlignment: Text.AlignRight
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.7
+                    }
+                    RowLayout {
+                        spacing: 10
+                        CheckBox {
+                            id: chatgptNotifyLow
+                            text: page.tr("Low quota")
+                            checked: page.displayValue("openai", "notifyLow") === true
+                            onClicked: page.updateDisplay("openai", "notifyLow", checked)
+                        }
+                        NoWheelSpinBox {
+                            Layout.preferredWidth: 90
+                            from: 1
+                            to: 100
+                            value: page.notifyThreshold("openai")
+                            enabled: chatgptNotifyLow.checked
+                            textFromValue: function (value) { return value + "%"; }
+                            onValueModified: page.updateDisplay("openai", "notifyLowPercent", value)
+                        }
+                        CheckBox {
+                            text: page.tr("Reset")
+                            checked: page.displayValue("openai", "notifyReset") === true
+                            onClicked: page.updateDisplay("openai", "notifyReset", checked)
                         }
                     }
                 }
