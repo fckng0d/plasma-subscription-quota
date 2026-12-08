@@ -1,153 +1,190 @@
-# Subscription Quota для KDE Plasma 6
+# Subscription Quota for KDE Plasma 6
 
-Виджет для панели Plasma 6, который показывает остаток лимитов подписок:
-OpenCode и ChatGPT. Поддерживает несколько окон лимитов на провайдера,
-гибкую раскладку панели, настройки шрифтов и отдельный вид окна.
+**English** · [Русский](README.ru.md)
 
-## Что нужно
+A Plasma 6 panel widget that shows the remaining limits of your subscriptions:
+OpenCode and ChatGPT. It supports several quota windows per provider, flexible
+panel layouts, font scaling, a separate popup view, an icon-only panel mode and
+automatic or manual refresh.
 
-- KDE Plasma 6, Qt 6.
-- Python 3.9+.
-- `bash`, `curl`, `jq`.
-- `nmcli` опционально, если есть NetworkManager.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![KDE Plasma 6](https://img.shields.io/badge/KDE%20Plasma-6-1d99f3.svg)](https://kde.org/plasma-desktop/)
 
-Виджет рассчитан на Plasma 6. На Plasma 5 не заработает.
+## Features
 
-## Установка
+- Remaining or used quota, reset date and countdown.
+- Several quota windows per provider, with custom panel titles.
+- Two panel modes: detailed limits or a single status icon.
+- Configurable panel layout, bar width, font scales and colors.
+- Popup with per-provider update times and reset countdowns.
+- Automatic refresh with per-provider intervals, or manual-only mode.
+- Interface language: automatic from the system locale, Russian or English.
+- Connections are stored separately from the widget settings.
+
+## Requirements
+
+- KDE Plasma 6 and Qt 6.
+- Python 3.9 or newer.
+- `bash`, `curl`, `jq`, `flock`.
+- `nmcli` is optional and used only when NetworkManager is available.
+
+The widget does not work on Plasma 5.
+
+## Install
 
 ```bash
-git clone <адрес-репозитория> subscription-quota
-cd subscription-quota
+git clone https://github.com/fckng0d/plasma-subscription-quota.git
+cd plasma-subscription-quota
 ./install.sh
 ```
 
-После установки добавь виджет: правый клик по панели -> «Добавить виджеты»
--> «Лимиты подписок».
+Then right-click the panel -> Add Widgets -> Subscription Quota.
 
-Если Plasma не увидела новый виджет:
+If Plasma does not see the new widget:
 
 ```bash
 systemctl --user restart plasma-plasmashell
 ```
 
-## Первое подключение
+The scripts are bundled inside the widget package, so nothing is copied to
+`~/.local/bin`.
+
+## First connection
 
 ### OpenCode
 
-В настройках виджета: «Подключения» -> «Добавить подключение» -> OpenCode.
-Нужен ключ `oc_sk_...` из OpenCode Console.
+Open the widget settings -> Connections -> Add connection -> OpenCode.
+You need an `oc_sk_...` key from OpenCode Console.
 
 ### ChatGPT
 
-«Добавить подключение» -> ChatGPT. Откроется браузер, вход через OAuth.
-Callback слушает `http://localhost:1455` или `http://localhost:1457`.
-Эти порты должны быть свободны.
+Add connection -> ChatGPT. The widget opens a browser and signs in through
+OAuth. The callback listens on `http://localhost:1455` or
+`http://localhost:1457`; these ports must be free.
 
-Токены и ключи хранятся в:
+Keys and tokens are stored in:
 
-```
+```text
 ~/.config/subscription-quota/connections.json
 ```
 
-Файл создаётся с правами `600`. В репозиторий он не попадает.
+The file is created with mode `600` and is never committed.
 
-Кэш и служебное состояние:
+Cache and widget state:
 
-```
+```text
 ~/.cache/subscription-quota/
 ```
 
-## Как это работает
+## How it works
 
-- `contents/ui/main.qml` - сам виджет Plasma. Запускает внешние команды через
-  `P5Support.DataSource` с движком `executable`.
-- `contents/scripts/subscription-quota-multi` - собирает данные по всем
-  подключениям, решает, какие окна пора обновить, отдаёт JSON виджету.
-- `contents/scripts/subscription-quota` - запрашивает лимиты у провайдера,
-  обновляет OAuth-токен ChatGPT, ведёт кэш и паузы после ошибок.
-- `contents/scripts/subscription-quota-connections` - управляет JSON-хранилищем
-  подключений.
-- `contents/scripts/subscription-quota-chatgpt-login` - вход ChatGPT через
-  браузер и OAuth PKCE.
-- `contents/scripts/subscription-quota-state` - служебные файлы состояния
-  для QML: открыто ли окно настроек, когда последний раз менялись данные.
+- `contents/ui/main.qml` is the Plasma widget. It runs external commands through
+  `P5Support.DataSource` with the `executable` engine.
+- `contents/scripts/subscription-quota-multi` collects data for all connections,
+  decides which windows are due for a refresh and returns JSON to the widget.
+- `contents/scripts/subscription-quota` requests provider limits, refreshes the
+  ChatGPT OAuth token and keeps the cache and error backoff.
+- `contents/scripts/subscription-quota-connections` manages the JSON connection
+  store.
+- `contents/scripts/subscription-quota-chatgpt-login` handles ChatGPT OAuth PKCE
+  sign-in through the browser.
+- `contents/scripts/subscription-quota-state` writes small state files for QML:
+  whether the settings window is open and when data last changed.
 
-Скрипты лежат внутри пакета виджета в `contents/scripts` и вызываются через
-`python3` или `bash`. Копировать их в `~/.local/bin` не нужно.
+Auto-refresh can be disabled in the settings. In that mode the widget makes no
+network requests, shows the last cached data and refreshes only when you press
+Refresh in the popup.
 
-Автообновление можно выключить в настройках. Тогда виджет не делает сетевых
-запросов, показывает последние данные из кэша, а обновить вручную можно
-кнопкой «Обновить» в окне.
-
-Используются неофициальные endpoint'ы:
+Provider endpoints are unofficial:
 
 - OpenCode: `https://opencode.ai/zen/go/v1/usage`
 - ChatGPT: `https://chatgpt.com/backend-api/wham/usage`
 - OAuth: `https://auth.openai.com/oauth/token`
 
-Они могут измениться без предупреждения.
+They can change without notice.
 
-## Обновление
+## Language
+
+The interface language is controlled by the `Language` setting:
+
+- `Auto` follows the system locale.
+- `Russian` and `English` force the language for the widget and its settings.
+
+All widget labels, panel titles, window names, time units, tooltips and error
+messages follow this setting. Provider names and the connection names you enter
+yourself are not translated.
+
+Translations live in `po/ru.po`. The build script creates both the `.mo` catalog
+and the JS table used by the manual language switch:
+
+```bash
+./build-translations.sh
+```
+
+The generated files are committed, so a normal install does not need gettext.
+
+## Update
 
 ```bash
 git pull
 ./install.sh
 ```
 
-Если менялись QML-файлы и изменения не видны:
-
-```bash
-rm -rf ~/.cache/plasmashell/qmlcache
-systemctl --user restart plasma-plasmashell
-```
-
-## Удаление
-
-```bash
-./uninstall.sh
-```
-
-Удалить ещё подключения и кэш:
-
-```bash
-./uninstall.sh --purge
-```
-
-## Разработка
-
-Проверка QML:
-
-```bash
-qmllint package/contents/ui/*.qml
-```
-
-Быстрый перезапуск `plasmashell` после правок QML:
-
-```bash
-./dev-reload.sh
-```
-
-Если изменения не подхватились, сбросить кэш QML и перезапустить:
+If QML changes do not appear, clear the QML cache and restart Plasma:
 
 ```bash
 ./dev-reload.sh --clear-cache
 ```
 
-Установка текущей версии из папки:
+## Uninstall
+
+```bash
+./uninstall.sh
+```
+
+Remove connections and cache as well:
+
+```bash
+./uninstall.sh --purge
+```
+
+## Development
+
+Check QML:
+
+```bash
+qmllint package/contents/ui/*.qml
+```
+
+Restart `plasmashell` after QML changes:
+
+```bash
+./dev-reload.sh
+```
+
+Install the current checkout:
 
 ```bash
 ./install.sh
 ```
 
-Структура:
+Rebuild translations after changing `po/ru.po`:
 
+```bash
+./build-translations.sh
 ```
+
+Structure:
+
+```text
 package/
   metadata.json
   contents/
     config/
       config.qml
       main.xml
+    locale/
+      ru/LC_MESSAGES/plasma_applet_org.subscription.quota.mo
     scripts/
       subscription-quota
       subscription-quota-multi
@@ -163,19 +200,25 @@ package/
       QuotaCard.qml
       NoWheelSpinBox.qml
       NoWheelComboBox.qml
+      translations-ru.js
+po/
+  ru.po
+tools/
+  po_to_js.py
+build-translations.sh
+dev-reload.sh
+install.sh
+uninstall.sh
 ```
 
-## Ограничения
+## Limitations
 
-- Интерфейс сейчас на русском. Для публичного релиза стоит добавить `i18n()`
-  и переводы.
-- ChatGPT OAuth использует публичный client id стороннего приложения.
-  Проверь условия использования OpenAI перед публикацией.
-- Панель Plasma имеет фиксированную толщину. Если выбрать высокую
-  вертикальную раскладку, виджет уменьшает содержимое, чтобы оно поместилось.
-- Данные провайдеров неофициальные, поэтому возможны поломки после изменений
-  на стороне сервисов.
+- ChatGPT OAuth uses the public client id of a third-party application. Check
+  OpenAI's terms before publishing or redistributing it.
+- Provider APIs are unofficial, so they can break when the services change.
+- A Plasma panel has a fixed thickness. Tall vertical layouts are scaled down to
+  fit.
 
-## Лицензия
+## License
 
-MIT. См. `LICENSE`.
+MIT. See `LICENSE`.
