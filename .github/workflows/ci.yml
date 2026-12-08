@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gettext libxml2-utils unzip
+
+      - name: Validate metadata and configuration
+        run: |
+          python3 -m json.tool package/metadata.json >/dev/null
+          xmllint --noout package/contents/config/main.xml
+
+      - name: Check Python and shell syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for path in sorted(Path("package/contents/scripts").iterdir()):
+              if not path.is_file():
+                  continue
+              first = path.read_text().splitlines()[0] if path.read_text() else ""
+              if first.startswith("#!") and "python" in first:
+                  compile(path.read_text(), str(path), "exec")
+          for path in [Path("tools/po_to_js.py"), Path("tools/build_plasmoid.py")]:
+              compile(path.read_text(), str(path), "exec")
+          print("Python syntax OK")
+          PY
+          for script in install.sh uninstall.sh dev-reload.sh build-translations.sh build-plasmoid.sh package/contents/scripts/subscription-quota; do
+            bash -n "$script"
+          done
+
+      - name: Check generated translations
+        run: |
+          ./build-translations.sh
+          git diff --exit-code -- package/contents/ui/translations-ru.js
+
+      - name: Build package
+        run: ./build-plasmoid.sh
+
+      - name: Verify package
+        run: |
+          artifact="$(find dist -maxdepth 1 -type f -name '*.plasmoid' -print -quit)"
+          test -n "$artifact"
+          unzip -t "$artifact"
+          (cd dist && sha256sum --check ./*.sha256)
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: plasmoid-${{ github.sha }}
+          path: |
+            dist/*.plasmoid
+            dist/*.sha256
+          if-no-files-found: error
+
+  qml-lint:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Install Plasma 6 lint environment
+        run: >-
+          pacman -Syu --noconfirm
+          git qt6-declarative libplasma plasma5support kirigami kcmutils
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Lint QML
+        run: |
+          qmllint_path="$(command -v qmllint || true)"
+          if [ -z "$qmllint_path" ] && [ -x /usr/lib/qt6/bin/qmllint ]; then
+            qmllint_path=/usr/lib/qt6/bin/qmllint
+          fi
+          test -n "$qmllint_path"
+          "$qmllint_path" -I package/contents/ui $(find package/contents -type f -name '*.qml')
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out published tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Validate version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          tag = os.environ["RELEASE_TAG"].lstrip("v")
+          version = json.loads(pathlib.Path("package/metadata.json").read_text())["KPlugin"]["Version"]
+          if tag != version:
+              raise SystemExit(f"release tag {tag} does not match metadata version {version}")
+          print(f"version {version}")
+          PY
+
+      - name: Build package
+        run: ./build-plasmoid.sh
+
+      - name: Attach package to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          artifact="$(find dist -maxdepth 1 -type f -name '*.plasmoid' -print -quit)"
+          checksum="${artifact}.sha256"
+          unzip -t "$artifact"
+          (cd dist && sha256sum --check "$(basename "$checksum")")
+          gh release upload "$RELEASE_TAG" "$artifact" "$checksum"

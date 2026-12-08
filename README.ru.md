@@ -9,6 +9,7 @@ OpenCode и ChatGPT. Поддерживает несколько окон лим
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![KDE Plasma 6](https://img.shields.io/badge/KDE%20Plasma-6-1d99f3.svg)](https://kde.org/plasma-desktop/)
+[![CI](https://github.com/fckng0d/plasma-subscription-quota/actions/workflows/ci.yml/badge.svg)](https://github.com/fckng0d/plasma-subscription-quota/actions/workflows/ci.yml)
 
 ## Возможности
 

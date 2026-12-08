@@ -6,3 +6,4 @@ connections.json
 .cache/
 .idea/
 .vscode/
+dist/

@@ -1,0 +1,68 @@
+# Contributing
+
+## Development
+
+Requirements: KDE Plasma 6, Python 3.9+, `bash`, `curl`, `jq`, `flock`.
+For translation builds you also need gettext (`msgfmt`).
+
+```bash
+git clone https://github.com/fckng0d/plasma-subscription-quota.git
+cd plasma-subscription-quota
+./install.sh
+```
+
+After changing QML, restart `plasmashell`:
+
+```bash
+./dev-reload.sh
+```
+
+If QML changes still do not appear:
+
+```bash
+./dev-reload.sh --clear-cache
+```
+
+## Checks
+
+```bash
+qmllint package/contents/ui/*.qml
+./build-translations.sh
+./build-plasmoid.sh
+```
+
+The CI workflow also validates `metadata.json`, `main.xml`, Python and shell
+syntax, and the generated translation table.
+
+## Translations
+
+Edit `po/ru.po` and run:
+
+```bash
+./build-translations.sh
+```
+
+This updates the `.mo` catalog and the JS table used by the manual language
+switch. Do not edit `package/contents/ui/translations-ru.js` by hand.
+
+## Commits
+
+Keep commit messages short and imperative, for example:
+
+```text
+Add icon mode and auto-refresh
+Localize script errors
+```
+
+Keep unrelated changes in separate commits.
+
+## Pull requests
+
+- Keep changes focused.
+- Do not commit credentials, tokens or `connections.json`.
+- Test the widget in Plasma 6 before opening a pull request.
+
+## License
+
+By contributing you agree that your changes are distributed under the MIT
+license in `LICENSE`.
