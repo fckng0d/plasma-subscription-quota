@@ -29,6 +29,7 @@ KCM.SimpleKCM {
     property string cfg_uiLanguage: "auto"
     property alias cfg_refreshHidden: hiddenCheck.checked
     property alias cfg_autoRefresh: autoRefreshCheck.checked
+    property alias cfg_providerRefresh: providerRefreshCheck.checked
     property alias cfg_showPanel: showPanelCheck.checked
     property string cfg_panelMetricLayout: "inline"
     property string cfg_panelBarScope: "block"
@@ -820,6 +821,11 @@ KCM.SimpleKCM {
             id: hiddenCheck
             enabled: autoRefreshCheck.checked
             text: page.tr("Refresh hidden subscriptions in the background")
+        }
+
+        CheckBox {
+            id: providerRefreshCheck
+            text: page.tr("Show per-provider refresh buttons")
         }
 
         Label {

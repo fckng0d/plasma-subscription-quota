@@ -20,6 +20,7 @@ automatic or manual refresh.
 - Popup with per-provider update times and reset countdowns.
 - Automatic refresh with per-provider intervals, or manual-only mode.
 - Optional low-quota and reset notifications, configured per provider.
+- Optional per-provider refresh button in the popup.
 - Interface language: automatic from the system locale, Russian or English.
 - Connections are stored separately from the widget settings.
 

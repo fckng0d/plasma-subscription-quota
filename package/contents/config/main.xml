@@ -254,6 +254,10 @@
             <label>Automatically refresh quota data.</label>
             <default>true</default>
         </entry>
+        <entry name="providerRefresh" type="Bool">
+            <label>Show a refresh button for each provider in the popup.</label>
+            <default>false</default>
+        </entry>
         <entry name="showPanel" type="Bool">
             <label>Show quota details in the panel. When off, only the icon is shown.</label>
             <default>true</default>

@@ -189,5 +189,7 @@ var table = {
   "Notifications": "Уведомления",
   "Low quota": "Низкий лимит",
   "Quota reset": "Лимит сброшен",
-  "%1% left": "%1% осталось"
+  "%1% left": "%1% осталось",
+  "Show per-provider refresh buttons": "Показывать кнопку обновления у каждого провайдера",
+  "Refresh this provider": "Обновить этого провайдера"
 };

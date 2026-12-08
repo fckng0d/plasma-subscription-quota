@@ -239,6 +239,7 @@ PlasmoidItem {
     readonly property string windowIds: Plasmoid.configuration.windowIds || ""
     readonly property bool refreshHidden: Plasmoid.configuration.refreshHidden !== false
     readonly property bool autoRefresh: Plasmoid.configuration.autoRefresh !== false
+    readonly property bool providerRefresh: Plasmoid.configuration.providerRefresh === true
     readonly property bool showPanel: Plasmoid.configuration.showPanel !== false
 
     readonly property real panelScale: {
@@ -877,7 +878,7 @@ PlasmoidItem {
             root.parse(out);
         }
 
-        function refresh(force, cached) {
+        function refresh(force, cached, provider) {
             var command = "python3 " + shq(root.scriptPath)
                 + " --panel-filter=" + root.panelFilter
                 + " --panel-mode=" + root.panelMode
@@ -888,11 +889,16 @@ PlasmoidItem {
                 + " --refresh-hidden=" + (root.refreshHidden ? "1" : "0");
             if (force) command += " --force=1";
             if (cached) command += " --cached-only=1";
+            if (provider) command += " --force-provider=" + shq(provider);
             connectSource(command);
         }
 
         function refreshCached() {
             refresh(false, true);
+        }
+
+        function refreshProvider(provider) {
+            refresh(false, false, provider);
         }
     }
 
@@ -1265,6 +1271,16 @@ PlasmoidItem {
                         font.family: root.uiFont
                         font.pixelSize: root.popupUpdatedPx()
                         color: Kirigami.Theme.disabledTextColor
+                    }
+
+                    PlasmaComponents3.ToolButton {
+                        visible: root.providerRefresh
+                        icon.name: "view-refresh"
+                        implicitWidth: Math.round(22 * root.popupScale)
+                        implicitHeight: Math.round(22 * root.popupScale)
+                        onClicked: runner.refreshProvider(modelData.provider)
+                        PlasmaComponents3.ToolTip.text: root.tr("Refresh this provider")
+                        PlasmaComponents3.ToolTip.visible: hovered
                     }
                 }
 

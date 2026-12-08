@@ -68,6 +68,7 @@ def main() -> int:
     parser.add_argument("--window-ids", default="")
     parser.add_argument("--refresh-hidden", type=int, default=1)
     parser.add_argument("--force", type=int, default=0)
+    parser.add_argument("--force-provider", default="")
     parser.add_argument("--cached-only", type=int, default=0)
     args = parser.parse_args()
 
@@ -135,7 +136,7 @@ def main() -> int:
                 minutes = 10
             ttl = max(30, minutes * 60 - 15)
             command = ["/bin/bash", QUOTA, "--json", f"--if-stale={ttl}", f"--connection={connection_id}"]
-            if args.force:
+            if args.force or (args.force_provider and provider == args.force_provider):
                 command.append("--force")
             try:
                 completed = subprocess.run(
