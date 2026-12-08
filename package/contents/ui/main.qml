@@ -58,6 +58,24 @@ PlasmoidItem {
         return item.error || root.tr("Unknown error");
     }
 
+    function signInErrorText(text) {
+        var value = String(text || "");
+        if (value.indexOf("sign-in timed out") !== -1) return root.tr("Sign-in timed out");
+        if (value.indexOf("sign-in cancelled") !== -1) return root.tr("Sign-in cancelled");
+        if (value.indexOf("could not exchange the code for tokens") !== -1) return root.tr("Could not exchange the sign-in code");
+        if (value.indexOf("server did not return access/refresh tokens") !== -1) return root.tr("The server did not return tokens");
+        if (value.indexOf("are busy") !== -1) return root.tr("Sign-in ports are busy");
+        if (value.indexOf("Could not open the browser") !== -1) return root.tr("Could not open the browser");
+        return root.tr("Sign-in failed");
+    }
+
+    function startChatGptLogin() {
+        if (loginRunner.connectedSources.length > 0) return;
+        root.loginBusy = true;
+        root.loginError = "";
+        loginRunner.connectSource("python3 " + shq(root.loginPath));
+    }
+
 
     readonly property string scriptsDir: {
         var url = String(Qt.resolvedUrl("../scripts/"));
@@ -66,6 +84,7 @@ PlasmoidItem {
     }
     readonly property string scriptPath: scriptsDir + "/subscription-quota-multi"
     readonly property string statePath: scriptsDir + "/subscription-quota-state"
+    readonly property string loginPath: scriptsDir + "/subscription-quota-chatgpt-login"
 
     function shq(value) {
         return "'" + String(value).replace(/'/g, "'\\''") + "'";
@@ -92,6 +111,8 @@ PlasmoidItem {
     property bool settingsActive: false
     property double settingsGraceUntil: 0
     property double dataRevision: 0
+    property bool loginBusy: false
+    property string loginError: ""
 
     readonly property var connectionLabelsMap: {
         var raw = Plasmoid.configuration.connectionLabels;
@@ -133,6 +154,14 @@ PlasmoidItem {
             if (list[i].paused) return true;
         }
         return false;
+    }
+    readonly property var pausedConnections: {
+        var list = data && data.connections ? data.connections : [];
+        var result = [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].paused) result.push(list[i]);
+        }
+        return result;
     }
 
     readonly property string updatedMode: Plasmoid.configuration.updatedMode || "time"
@@ -795,6 +824,31 @@ PlasmoidItem {
         }
     }
 
+    P5Support.DataSource {
+        id: loginRunner
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            disconnectSource(source);
+            root.loginBusy = false;
+            var out = data["stdout"] || "";
+            var err = data["stderr"] || "";
+            var connected = false;
+            try {
+                var parsed = JSON.parse(out.trim());
+                connected = !!parsed && parsed.connected === true;
+            } catch (error) {
+                connected = false;
+            }
+            if (connected) {
+                root.loginError = "";
+                runner.refresh(true);
+            } else {
+                root.loginError = root.signInErrorText(err || out);
+            }
+        }
+    }
+
     function reloadData() {
         if (root.autoRefresh) {
             runner.refresh(false);
@@ -1177,6 +1231,53 @@ PlasmoidItem {
             font.family: root.uiFont
             font.pixelSize: Math.round(11 * root.popupScale)
             color: Kirigami.Theme.neutralTextColor
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            visible: root.autoRefresh && root.pausedConnections.length > 0
+
+            Repeater {
+                model: root.pausedConnections
+
+                delegate: PlasmaComponents3.Button {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: root.connectionLabel(modelData) + " · "
+                        + (modelData.provider === "openai"
+                            ? root.tr("Sign in again") : root.tr("Open settings"))
+                    font.pixelSize: Math.round(12 * root.popupScale)
+                    enabled: !root.loginBusy
+                    onClicked: {
+                        if (modelData.provider === "openai") {
+                            root.startChatGptLogin();
+                        } else {
+                            root.openSettings();
+                        }
+                    }
+                }
+            }
+        }
+
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            visible: root.loginBusy
+            text: root.tr("Waiting for browser sign-in...")
+            font.family: root.uiFont
+            font.pixelSize: Math.round(11 * root.popupScale)
+            color: Kirigami.Theme.neutralTextColor
+            wrapMode: Text.WordWrap
+        }
+
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            visible: root.loginError !== ""
+            text: root.loginError
+            font.family: root.uiFont
+            font.pixelSize: Math.round(11 * root.popupScale)
+            color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
         }
 

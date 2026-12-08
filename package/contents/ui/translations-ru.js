@@ -182,5 +182,8 @@ var table = {
   "Sign-in ports are busy": "Порты для входа заняты",
   "Could not open the browser": "Не удалось открыть браузер",
   "Operation failed": "Не удалось выполнить действие",
-  "Signed in": "Вход выполнен"
+  "Signed in": "Вход выполнен",
+  "Sign in again": "Войти заново",
+  "Open settings": "Открыть настройки",
+  "Sign-in failed": "Не удалось войти"
 };

@@ -559,3 +559,12 @@ msgstr "Не удалось выполнить действие"
 
 msgid "Signed in"
 msgstr "Вход выполнен"
+
+msgid "Sign in again"
+msgstr "Войти заново"
+
+msgid "Open settings"
+msgstr "Открыть настройки"
+
+msgid "Sign-in failed"
+msgstr "Не удалось войти"
