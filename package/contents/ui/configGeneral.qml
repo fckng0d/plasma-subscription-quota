@@ -19,6 +19,15 @@ KCM.SimpleKCM {
         return context ? i18nc(context, message) : i18n(message);
     }
 
+    function trf(message, value, context) {
+        if (cfg_uiLanguage === "en") return message.replace("%1", value);
+        if (cfg_uiLanguage === "ru") {
+            var key = context ? context + "\u0004" + message : message;
+            return (Translations.table[key] || message).replace("%1", value);
+        }
+        return context ? i18nc(context, message, value) : i18n(message, value);
+    }
+
     property string cfg_panelMode: "all"
     property string cfg_panelIds: ""
     property string cfg_windowMode: "all"
@@ -87,6 +96,8 @@ KCM.SimpleKCM {
     property var windowMap: ({})
     property string connectionStatus: ""
     property string addMode: ""
+    property string keyTargetId: ""
+    property string keyTargetLabel: ""
     property var providerDisplay: ({})
     property int displayRevision: 0
     property var pendingPoll: ({})
@@ -184,6 +195,8 @@ KCM.SimpleKCM {
         if (value.indexOf("label and key are required") !== -1) return page.tr("Name and key are required");
         if (value.indexOf("unsupported provider") !== -1) return page.tr("Unsupported provider");
         if (value.indexOf("connection not found") !== -1) return page.tr("Connection not found");
+        if (value.indexOf("does not use an API key") !== -1) return page.tr("This connection does not use an API key");
+        if (value.indexOf("key is required") !== -1) return page.tr("Key is required");
         if (value.indexOf("sign-in timed out") !== -1) return page.tr("Sign-in timed out");
         if (value.indexOf("sign-in cancelled") !== -1) return page.tr("Sign-in cancelled");
         if (value.indexOf("could not exchange the code for tokens") !== -1) return page.tr("Could not exchange the sign-in code");
@@ -532,12 +545,14 @@ KCM.SimpleKCM {
             var stdout = data["stdout"] || "";
             var stderr = data["stderr"] || "";
             var isLogin = source.indexOf("chatgpt-login") !== -1;
+            var isKeyUpdate = source.indexOf(" set-key ") !== -1;
             if (source.indexOf(" list") !== -1) {
                 page.parseConnections(stdout);
             } else {
                 page.connectionStatus = stderr !== ""
                     ? page.scriptStatusText(stderr)
-                    : (isLogin ? page.tr("Signed in") : page.tr("Saved"));
+                    : (isLogin ? page.tr("Signed in")
+                        : (isKeyUpdate ? page.tr("Key updated") : page.tr("Saved")));
                 page.reloadConnections();
                 page.notifyWidget();
                 if (source.indexOf(" add ") !== -1) {
@@ -679,6 +694,16 @@ KCM.SimpleKCM {
                         onClicked: page.toggle("window", modelData.id, checked)
                     }
                     Button {
+                        text: page.tr("Key")
+                        visible: modelData.provider === "opencode-go"
+                        onClicked: {
+                            page.keyTargetId = modelData.id;
+                            page.keyTargetLabel = page.connectionLabelValue(modelData);
+                            keyField.text = "";
+                            keyDialog.open();
+                        }
+                    }
+                    Button {
                         text: page.tr("Remove")
                         onClicked: {
                             page.connectionStatus = page.tr("Removing...");
@@ -813,6 +838,15 @@ KCM.SimpleKCM {
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
             text: page.tr("Data will not refresh by itself. The Refresh button in the popup still works and the popup shows a notice.")
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+        }
+        Label {
+            visible: !autoRefreshCheck.checked
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            text: page.tr("History is recorded when quota data is fetched. With auto-refresh off, press Refresh to add samples.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -2245,5 +2279,43 @@ KCM.SimpleKCM {
         Item {
             Layout.preferredHeight: 8
         }
+    }
+
+    Kirigami.Dialog {
+        id: keyDialog
+        title: page.tr("Change OpenCode key")
+        preferredWidth: Kirigami.Units.gridUnit * 24
+        standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: page.trf("New key for %1", page.keyTargetLabel)
+            }
+
+            TextField {
+                id: keyField
+                Layout.fillWidth: true
+                placeholderText: "oc_sk_..."
+                echoMode: TextInput.Password
+            }
+        }
+
+        onAccepted: {
+            if (keyField.text.trim() === "") {
+                page.connectionStatus = page.tr("Key is required");
+                return;
+            }
+            page.connectionStatus = page.tr("Saving...");
+            connRunner.connectSource(
+                "python3 " + page.shq(page.connectionsPath) + " set-key --id "
+                + page.shq(page.keyTargetId) + " --key " + page.shq(keyField.text));
+            keyDialog.close();
+        }
+        onRejected: keyDialog.close()
     }
 }

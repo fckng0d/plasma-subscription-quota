@@ -36,14 +36,21 @@ syntax, and the generated translation table.
 
 ## Translations
 
-Edit `po/ru.po` and run:
+Add new UI strings with `tr("...")` or `trf("...", value)`, then run:
+
+```bash
+./update-translations.sh
+```
+
+This extracts strings into `po/template.pot` and merges them into `po/ru.po`.
+Fill in the new `msgstr` entries in `po/ru.po`, then rebuild the binary catalog
+and the JS table:
 
 ```bash
 ./build-translations.sh
 ```
 
-This updates the `.mo` catalog and the JS table used by the manual language
-switch. Do not edit `package/contents/ui/translations-ru.js` by hand.
+Do not edit `package/contents/ui/translations-ru.js` by hand.
 
 ## Commits
 

@@ -129,6 +129,20 @@ def cmd_rename(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_set_key(args: argparse.Namespace) -> int:
+    data = load()
+    row = find(data, args.id)
+    if row.get("provider") != "opencode-go":
+        raise SystemExit("this connection does not use an API key")
+    key = args.key.strip()
+    if not key:
+        raise SystemExit("key is required")
+    row["key"] = key
+    save(data)
+    print(json.dumps(public(row), ensure_ascii=False))
+    return 0
+
+
 def cmd_remove(args: argparse.Namespace) -> int:
     data = load()
     find(data, args.id)
@@ -183,6 +197,11 @@ def main() -> int:
     p.add_argument("id")
     p.add_argument("--label", required=True)
     p.set_defaults(func=cmd_rename)
+
+    p = sub.add_parser("set-key")
+    p.add_argument("--id", required=True)
+    p.add_argument("--key", required=True)
+    p.set_defaults(func=cmd_set_key)
 
     p = sub.add_parser("remove")
     p.add_argument("id")
