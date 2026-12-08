@@ -1,0 +1,1153 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.kirigami as Kirigami
+
+PlasmoidItem {
+    id: root
+
+    readonly property string scriptsDir: {
+        var url = String(Qt.resolvedUrl("../scripts/"));
+        if (url.indexOf("file://") === 0) url = url.substring(7);
+        return decodeURIComponent(url);
+    }
+    readonly property string scriptPath: scriptsDir + "/subscription-quota-multi"
+    readonly property string statePath: scriptsDir + "/subscription-quota-state"
+
+    function shq(value) {
+        return "'" + String(value).replace(/'/g, "'\\''") + "'";
+    }
+
+    function stateCommand(command) {
+        return "python3 " + shq(statePath) + " " + command;
+    }
+    readonly property string uiFont: {
+        var choice = Plasmoid.configuration.fontChoice;
+        if (!choice || choice === "System") {
+            return Kirigami.Theme.defaultFont.family;
+        }
+        return choice;
+    }
+
+    property var data: null
+    property var panelEntries: []
+    property var windowEntries: []
+    property string lastError: ""
+    property string lastUpdate: ""
+    property double lastCheckedMs: 0
+    property double nowMs: Date.now()
+    property bool settingsActive: false
+    property double settingsGraceUntil: 0
+    property double dataRevision: 0
+
+    readonly property var connectionLabelsMap: {
+        var raw = Plasmoid.configuration.connectionLabels;
+        if (!raw) return ({});
+        try {
+            return JSON.parse(raw) || ({});
+        } catch (error) {
+            return ({});
+        }
+    }
+
+    function connectionLabel(connection) {
+        if (!connection) return "";
+        var custom = connectionLabelsMap[connection.id];
+        if (custom) return String(custom);
+        return connection.label || providerName(connection.provider);
+    }
+
+    readonly property var providerDisplayMap: {
+        var raw = Plasmoid.configuration.providerDisplay;
+        if (!raw) return ({});
+        try {
+            return JSON.parse(raw) || ({});
+        } catch (error) {
+            return ({});
+        }
+    }
+
+    readonly property bool stale: {
+        var list = data && data.connections ? data.connections : [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].stale) return true;
+        }
+        return false;
+    }
+    readonly property bool paused: {
+        var list = data && data.connections ? data.connections : [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].paused) return true;
+        }
+        return false;
+    }
+
+    readonly property string updatedMode: Plasmoid.configuration.updatedMode || "time"
+    readonly property string relativeUnits: Plasmoid.configuration.relativeUnits || "ru"
+    readonly property string resetFormat: Plasmoid.configuration.resetFormat || "short"
+    readonly property string updatedFormat: Plasmoid.configuration.updatedFormat || "short"
+    readonly property string percentMode: Plasmoid.configuration.percentMode || "left"
+
+    readonly property bool monochrome: Plasmoid.configuration.monochrome === true
+    readonly property bool showResetDate: Plasmoid.configuration.showResetDate !== false
+    readonly property bool showResetCountdown: Plasmoid.configuration.showResetCountdown === true
+
+    readonly property string panelFilter: Plasmoid.configuration.panelFilter || "all"
+    readonly property string windowFilter: Plasmoid.configuration.windowFilter || "all"
+    readonly property string panelMode: Plasmoid.configuration.panelMode || "all"
+    readonly property string panelIds: Plasmoid.configuration.panelIds || ""
+    readonly property string windowMode: Plasmoid.configuration.windowMode || "all"
+    readonly property string windowIds: Plasmoid.configuration.windowIds || ""
+    readonly property bool refreshHidden: Plasmoid.configuration.refreshHidden !== false
+
+    readonly property real panelScale: {
+        var scale = Number(Plasmoid.configuration.panelScale);
+        if (isNaN(scale) || scale < 50 || scale > 200) {
+            scale = 100;
+        }
+        return scale / 100;
+    }
+    readonly property real popupScale: {
+        var scale = Number(Plasmoid.configuration.popupScale);
+        if (isNaN(scale) || scale < 50 || scale > 200) {
+            scale = 100;
+        }
+        return scale / 100;
+    }
+    readonly property string panelLayout: Plasmoid.configuration.panelLayout || "inline"
+    readonly property string windowLabelLanguage: Plasmoid.configuration.windowLabelLanguage || "ru"
+    readonly property string panelMetricLayout: Plasmoid.configuration.panelMetricLayout || "inline"
+    readonly property string panelBarScope: Plasmoid.configuration.panelBarScope || "value"
+    readonly property string panelLabelPosition: Plasmoid.configuration.panelLabelPosition || "left"
+    readonly property string panelLabelAlign: Plasmoid.configuration.panelLabelAlign || "center"
+    readonly property string panelWindowLabelPosition: Plasmoid.configuration.panelWindowLabelPosition || "left"
+    readonly property string panelWindowLabelAlign: Plasmoid.configuration.panelWindowLabelAlign || "center"
+    readonly property real panelCaptionScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.panelCaptionScale) || 100)) / 100
+    readonly property real panelWindowScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.panelWindowScale) || 100)) / 100
+    readonly property real panelValueScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.panelValueScale) || 100)) / 100
+    readonly property real panelResetScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.panelResetScale) || 100)) / 100
+    readonly property real popupTitleScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupTitleScale) || 100)) / 100
+    readonly property real popupProviderScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupProviderScale) || 100)) / 100
+    readonly property real popupWindowScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupWindowScale) || 100)) / 100
+    readonly property real popupValueScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupValueScale) || 100)) / 100
+    readonly property real popupResetScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupResetScale) || 100)) / 100
+    readonly property real popupUpdatedScale: Math.max(50, Math.min(200, Number(Plasmoid.configuration.popupUpdatedScale) || 100)) / 100
+    readonly property int panelPadding: {
+        var value = Number(Plasmoid.configuration.panelPadding);
+        return isNaN(value) ? 4 : Math.max(0, Math.min(20, value));
+    }
+    readonly property int panelBarHeight: {
+        var value = Number(Plasmoid.configuration.panelBarHeight);
+        return isNaN(value) ? 3 : Math.max(1, Math.min(8, value));
+    }
+    readonly property int windowPadding: {
+        var value = Number(Plasmoid.configuration.windowPadding);
+        return isNaN(value) ? 10 : Math.max(0, Math.min(30, value));
+    }
+    readonly property int windowSpacing: {
+        var value = Number(Plasmoid.configuration.windowSpacing);
+        return isNaN(value) ? 6 : Math.max(0, Math.min(20, value));
+    }
+    readonly property int windowSectionSpacing: {
+        var value = Number(Plasmoid.configuration.windowSectionSpacing);
+        return isNaN(value) ? 10 : Math.max(0, Math.min(30, value));
+    }
+    readonly property bool windowSeparator: Plasmoid.configuration.windowSeparator !== false
+    readonly property int windowBarHeight: {
+        var value = Number(Plasmoid.configuration.windowBarHeight);
+        return isNaN(value) ? 5 : Math.max(1, Math.min(10, value));
+    }
+    readonly property int windowCardHeight: {
+        var value = Number(Plasmoid.configuration.windowCardHeight);
+        return isNaN(value) ? 60 : Math.max(40, Math.min(120, value));
+    }
+    readonly property int windowCardRadius: {
+        var value = Number(Plasmoid.configuration.windowCardRadius);
+        return isNaN(value) ? 12 : Math.max(0, Math.min(24, value));
+    }
+    readonly property real backgroundOpacity: {
+        var value = Number(Plasmoid.configuration.backgroundOpacity);
+        return isNaN(value) ? 0.06 : Math.max(0, Math.min(30, value)) / 100;
+    }
+    readonly property int warnBelow: {
+        var value = Number(Plasmoid.configuration.warnBelow);
+        return isNaN(value) ? 50 : Math.max(0, Math.min(100, value));
+    }
+    readonly property int lowBelow: {
+        var value = Number(Plasmoid.configuration.lowBelow);
+        return isNaN(value) ? 20 : Math.max(0, Math.min(100, value));
+    }
+    readonly property color goodColor: "#3ddc84"
+    readonly property color warnColor: "#ffb648"
+    readonly property color lowColor: "#ff5f5f"
+
+    readonly property real colorBrightness: {
+        var value = Number(Plasmoid.configuration.colorBrightness);
+        return isNaN(value) ? 1 : Math.max(50, Math.min(150, value)) / 100;
+    }
+
+    property var quickFilterModel: [{ label: "Все", value: "all" }]
+    property string filterSignature: ""
+
+    function knownSignature() {
+        var known = data && data.known ? data.known : [];
+        var parts = [];
+        for (var i = 0; i < known.length; i++) {
+            parts.push(known[i].provider + ":" + known[i].id + ":" + known[i].label);
+        }
+        parts.push(root.providerOrderList.join(","));
+        return parts.join("|");
+    }
+
+    function refreshFilterModel() {
+        var signature = knownSignature();
+        if (signature === root.filterSignature) return;
+        root.filterSignature = signature;
+        root.quickFilterModel = root.buildFilterModel();
+    }
+
+    function buildFilterModel() {
+        var model = [{ label: "Все", value: "all" }];
+        var known = data && data.known ? data.known : [];
+        var groups = ({});
+        var order = [];
+        for (var i = 0; i < known.length; i++) {
+            var provider = known[i].provider;
+            if (!groups[provider]) {
+                groups[provider] = [];
+                order.push(provider);
+            }
+            groups[provider].push(known[i]);
+        }
+        order.sort(function (a, b) {
+            return providerRank(a) - providerRank(b);
+        });
+        for (var j = 0; j < order.length; j++) {
+            var providerId = order[j];
+            var rows = groups[providerId];
+            if (rows.length === 1) {
+                model.push({ label: providerName(providerId), value: "provider:" + providerId });
+            } else {
+                model.push({ label: providerName(providerId), value: "provider:" + providerId });
+                for (var k = 0; k < rows.length; k++) {
+                    model.push({ label: "  " + rows[k].label, value: "connection:" + rows[k].id });
+                }
+            }
+        }
+        return model;
+    }
+
+    function filterIndex(value, model) {
+        for (var i = 0; i < model.length; i++) {
+            if (model[i].value === value) return i;
+        }
+        return 0;
+    }
+
+    readonly property string providerTitle: "Лимиты подписок"
+
+    readonly property var providerOrderList: {
+        var raw = String(Plasmoid.configuration.providerOrder || "opencode-go,openai");
+        var parts = raw.split(",");
+        var result = [];
+        for (var i = 0; i < parts.length; i++) {
+            var value = parts[i].trim();
+            if (value !== "") result.push(value);
+        }
+        return result;
+    }
+
+    function providerRank(provider) {
+        var index = providerOrderList.indexOf(provider);
+        return index < 0 ? 99 : index;
+    }
+
+    function sortByProvider(entries) {
+        for (var i = 0; i < entries.length; i++) entries[i].sortIndex = i;
+        entries.sort(function (a, b) {
+            var diff = providerRank(a.provider) - providerRank(b.provider);
+            if (diff !== 0) return diff;
+            return a.sortIndex - b.sortIndex;
+        });
+        return entries;
+    }
+
+    function providerName(provider) {
+        if (provider === "opencode-go") return "OpenCode";
+        if (provider === "openai") return "ChatGPT";
+        return provider || "Подписки";
+    }
+
+    function actualWindow(connection, key) {
+        if (!connection || !connection.windows) return null;
+        return connection.windows[key] || null;
+    }
+
+    function leftFor(connection, key) {
+        var window = actualWindow(connection, key);
+        return window ? window.left : -1;
+    }
+
+    function shownValue(left) {
+        if (left < 0) return -1;
+        return root.percentMode === "used" ? 100 - left : left;
+    }
+
+    function providerDefaults(provider) {
+        if (provider === "openai") {
+            return {
+                panelWindow: "weekly",
+                panelWindows: ["weekly"],
+                windowWindows: ["rolling", "weekly"],
+                panelWindowLabels: true,
+                windowLabels: {},
+                panelCaption: true,
+                panelBar: true,
+                panelReset: false
+            };
+        }
+        return {
+            panelWindow: "monthly",
+            panelWindows: ["monthly"],
+            windowWindows: ["rolling", "weekly", "monthly"],
+            panelWindowLabels: true,
+            windowLabels: {},
+            panelCaption: true,
+            panelBar: true,
+            panelReset: false
+        };
+    }
+
+    function providerConfig(provider) {
+        var defaults = providerDefaults(provider);
+        var configured = providerDisplayMap[provider] || ({});
+        var result = {
+            panelWindow: configured.panelWindow || defaults.panelWindow,
+            panelWindows: Array.isArray(configured.panelWindows) && configured.panelWindows.length > 0
+                ? configured.panelWindows
+                : (configured.panelWindow ? [configured.panelWindow] : defaults.panelWindows),
+            panelWindowLabels: configured.panelWindowLabels !== undefined
+                ? configured.panelWindowLabels === true : defaults.panelWindowLabels,
+            windowLabels: configured.windowLabels && typeof configured.windowLabels === "object"
+                ? configured.windowLabels : ({}),
+            windowWindows: Array.isArray(configured.windowWindows)
+                ? configured.windowWindows : defaults.windowWindows,
+            panelCaption: configured.panelCaption !== undefined
+                ? configured.panelCaption === true : defaults.panelCaption,
+            panelBar: configured.panelBar !== undefined
+                ? configured.panelBar === true : defaults.panelBar,
+            panelReset: configured.panelReset !== undefined
+                ? configured.panelReset === true : defaults.panelReset,
+            panelLabel: configured.panelLabel || ""
+        };
+        return result;
+    }
+
+    function selectedWindowKeys(connection) {
+        if (!connection || !connection.windows) return [];
+        var available = Object.keys(connection.windows);
+        var config = providerConfig(connection.provider);
+        var configured = [];
+        for (var c = 0; c < config.windowWindows.length; c++) {
+            if (available.indexOf(config.windowWindows[c]) !== -1) {
+                configured.push(config.windowWindows[c]);
+            }
+        }
+        if (configured.length > 0) return configured;
+        return available;
+    }
+
+    function primaryKey(connection) {
+        if (!connection || !connection.windows) return "";
+        var config = providerConfig(connection.provider);
+        if (connection.windows[config.panelWindow]) {
+            return config.panelWindow;
+        }
+        var keys = selectedWindowKeys(connection);
+        return keys.length > 0 ? keys[0] : "";
+    }
+
+    function windowTitle(key) {
+        var en = root.windowLabelLanguage === "en";
+        if (key === "rolling") return en ? "5 hours" : "5 часов";
+        if (key === "weekly") return en ? "Week" : "Неделя";
+        if (key === "monthly") return en ? "Month" : "Месяц";
+        return key;
+    }
+
+    function windowShortTitle(key) {
+        var en = root.windowLabelLanguage === "en";
+        if (key === "rolling") return en ? "5h" : "5ч";
+        if (key === "weekly") return en ? "Week" : "Нед";
+        if (key === "monthly") return en ? "Month" : "Мес";
+        return key;
+    }
+
+    function panelWindowTitle(provider, key) {
+        var labels = providerConfig(provider).windowLabels || ({});
+        if (labels[key]) return String(labels[key]);
+        return windowShortTitle(key);
+    }
+
+    function windowTitleFor(provider, key, shortForm) {
+        return shortForm ? windowShortTitle(key) : windowTitle(key);
+    }
+
+    function panelWindowKeys(connection) {
+        if (!connection || !connection.windows) return [];
+        var config = providerConfig(connection.provider);
+        var available = Object.keys(connection.windows);
+        var result = [];
+        for (var i = 0; i < config.panelWindows.length; i++) {
+            var key = config.panelWindows[i];
+            if (available.indexOf(key) !== -1) result.push(key);
+        }
+        if (result.length > 0) return result;
+        var legacy = config.panelWindow;
+        if (legacy && available.indexOf(legacy) !== -1) return [legacy];
+        return available.slice(0, 1);
+    }
+
+    function connectionById(connectionId) {
+        if (!data || !data.connections) return null;
+        for (var i = 0; i < data.connections.length; i++) {
+            if (data.connections[i].id === connectionId) return data.connections[i];
+        }
+        return null;
+    }
+
+    function buildPanelEntries() {
+        if (!data || !data.connections) return [];
+        var ids = data.panel || [];
+        var result = [];
+        for (var i = 0; i < ids.length; i++) {
+            var connection = connectionById(ids[i]);
+            if (!connection) continue;
+            var config = providerConfig(connection.provider);
+            var keys = panelWindowKeys(connection);
+            var metrics = [];
+            for (var j = 0; j < keys.length; j++) {
+                var key = keys[j];
+                var window = actualWindow(connection, key);
+                if (!window) continue;
+                metrics.push({
+                    key: key,
+                    label: panelWindowTitle(connection.provider, key),
+                    left: window.left,
+                    resets_at: window.resets_at || "",
+                    valueText: root.shownValue(window.left) < 0 ? "?" : root.shownValue(window.left) + "%",
+                    resetText: root.resetText(window, true),
+                    color: root.colorFor(window.left)
+                });
+            }
+            if (metrics.length === 0) continue;
+            var label = config.panelLabel || providerName(connection.provider);
+            var caption = label;
+            result.push({
+                id: connection.id,
+                provider: connection.provider,
+                label: label,
+                caption: caption,
+                metrics: metrics,
+                showCaption: config.panelCaption,
+                showBar: config.panelBar,
+                showReset: config.panelReset,
+                showWindowLabels: config.panelWindowLabels,
+                stale: !!connection.stale,
+                paused: !!connection.paused
+            });
+        }
+        return sortByProvider(result);
+    }
+
+    function buildWindowEntries() {
+        if (!data || !data.connections) return [];
+        var ids = data.window || [];
+        var order = ["rolling", "weekly", "monthly"];
+        var result = [];
+        for (var i = 0; i < ids.length; i++) {
+            var connection = connectionById(ids[i]);
+            if (!connection) continue;
+            var windows = [];
+            var selected = selectedWindowKeys(connection);
+            for (var j = 0; j < selected.length; j++) {
+                var key = selected[j];
+                var window = actualWindow(connection, key);
+                if (!window) continue;
+                windows.push({
+                    key: key,
+                    left: window.left,
+                    resets_at: window.resets_at
+                });
+            }
+            result.push({
+                id: connection.id,
+                provider: connection.provider,
+                label: connectionLabel(connection),
+                checkedAt: connection.checked_at || "",
+                windows: windows,
+                stale: !!connection.stale,
+                paused: !!connection.paused
+            });
+        }
+        return sortByProvider(result);
+    }
+
+    function colorFor(value) {
+        if (value < 0) return adjustColor(Kirigami.Theme.disabledTextColor);
+        var base;
+        if (monochrome) {
+            base = Kirigami.Theme.textColor;
+        } else if (value <= lowBelow) {
+            base = root.lowColor;
+        } else if (value <= warnBelow) {
+            base = root.warnColor;
+        } else {
+            base = root.goodColor;
+        }
+        return adjustColor(base);
+    }
+
+    function adjustColor(sourceColor) {
+        var factor = root.colorBrightness;
+        if (factor >= 1) {
+            var lighten = factor - 1;
+            return Qt.rgba(
+                sourceColor.r + (1 - sourceColor.r) * lighten,
+                sourceColor.g + (1 - sourceColor.g) * lighten,
+                sourceColor.b + (1 - sourceColor.b) * lighten,
+                sourceColor.a);
+        }
+        return Qt.rgba(sourceColor.r * factor, sourceColor.g * factor, sourceColor.b * factor, sourceColor.a);
+    }
+
+    function captionFontPx() {
+        return Math.max(6, Math.round(9.5 * root.panelScale * root.panelCaptionScale));
+    }
+
+    function windowFontPx() {
+        return Math.max(6, Math.round(8 * root.panelScale * root.panelWindowScale));
+    }
+
+    function valueFontPx() {
+        return Math.max(8, Math.round((root.panelEntries.length > 1 ? 17 : 21) * root.panelScale * root.panelValueScale));
+    }
+
+    function resetFontPx() {
+        return Math.max(6, Math.round(8 * root.panelScale * root.panelResetScale));
+    }
+
+    function popupTitlePx() {
+        return Math.round(18 * root.popupScale * root.popupTitleScale);
+    }
+
+    function popupProviderPx() {
+        return Math.round(13 * root.popupScale * root.popupProviderScale);
+    }
+
+    function popupWindowPx() {
+        return Math.round(15 * root.popupScale * root.popupWindowScale);
+    }
+
+    function popupValuePx() {
+        return Math.round(26 * root.popupScale * root.popupValueScale);
+    }
+
+    function popupResetPx() {
+        return Math.round(12 * root.popupScale * root.popupResetScale);
+    }
+
+    function popupUpdatedPx() {
+        return Math.round(10 * root.popupScale * root.popupUpdatedScale);
+    }
+
+    function weightFor(name) {
+        if (name === "Normal") return Font.Normal;
+        if (name === "Medium") return Font.Medium;
+        if (name === "DemiBold") return Font.DemiBold;
+        if (name === "Black") return Font.Black;
+        return Font.Bold;
+    }
+
+    function unitLetter(unit) {
+        var en = root.relativeUnits === "en";
+        if (unit === "d") return en ? "d" : "д";
+        if (unit === "h") return en ? "h" : "ч";
+        if (unit === "m") return en ? "m" : "м";
+        return en ? "s" : "с";
+    }
+
+    function formatDuration(ms, format) {
+        var total = Math.max(0, Math.floor(ms / 1000));
+        var days = Math.floor(total / 86400);
+        var hours = Math.floor((total % 86400) / 3600);
+        var minutes = Math.floor((total % 3600) / 60);
+        var seconds = total % 60;
+        var totalHours = days * 24 + hours;
+        var dayLetter = root.unitLetter("d");
+        var hourLetter = root.unitLetter("h");
+        var minuteLetter = root.unitLetter("m");
+        var secondLetter = root.unitLetter("s");
+        var pad = function (value) { return (value < 10 ? "0" : "") + value; };
+
+        if (format === "decimal") {
+            if (days > 0) return (days + hours / 24).toFixed(1) + dayLetter;
+            if (hours > 0) return (hours + minutes / 60).toFixed(1) + hourLetter;
+            if (minutes > 0) return (minutes + seconds / 60).toFixed(1) + minuteLetter;
+            return seconds + secondLetter;
+        }
+        if (format === "clock") {
+            return pad(totalHours) + ":" + pad(minutes) + ":" + pad(seconds);
+        }
+        if (format === "clockHM") {
+            return pad(totalHours) + ":" + pad(minutes);
+        }
+        if (format === "minutes") {
+            var allMinutes = Math.floor(total / 60);
+            return (allMinutes > 0 ? allMinutes + minuteLetter : seconds + secondLetter);
+        }
+        if (format === "hours") {
+            return (total / 3600).toFixed(1) + hourLetter;
+        }
+        if (format === "dh") {
+            if (days > 0) return days + dayLetter + (hours > 0 ? " " + hours + hourLetter : "");
+            if (hours > 0) return hours + hourLetter;
+            if (minutes > 0) return minutes + minuteLetter;
+            return seconds + secondLetter;
+        }
+        if (format === "hm") {
+            if (totalHours > 0) return totalHours + hourLetter + (minutes > 0 ? " " + minutes + minuteLetter : "");
+            if (minutes > 0) return minutes + minuteLetter;
+            return seconds + secondLetter;
+        }
+        if (format === "compact") {
+            if (days > 0) return days + dayLetter + (hours > 0 ? " " + hours + hourLetter : "");
+            if (hours > 0) return hours + hourLetter + (minutes > 0 ? " " + minutes + minuteLetter : "");
+            if (minutes > 0) return minutes + minuteLetter + (seconds > 0 ? " " + seconds + secondLetter : "");
+            return seconds + secondLetter;
+        }
+        if (format === "largest") {
+            if (days > 0) return days + dayLetter;
+            if (hours > 0) return hours + hourLetter;
+            if (minutes > 0) return minutes + minuteLetter;
+            return seconds + secondLetter;
+        }
+
+        var parts = [];
+        if (days > 0) parts.push(days + dayLetter);
+        if (hours > 0) parts.push(hours + hourLetter);
+        if (minutes > 0) parts.push(minutes + minuteLetter);
+        if (format === "full" && seconds > 0) parts.push(seconds + secondLetter);
+        if (parts.length === 0) parts.push(seconds + secondLetter);
+        return parts.join(" ");
+    }
+
+    function resetDate(window) {
+        if (!window || !window.resets_at) return "-";
+        var date = new Date(window.resets_at);
+        return isNaN(date.getTime()) ? window.resets_at : Qt.formatDateTime(date, "dd.MM HH:mm");
+    }
+
+    function countdown(window) {
+        if (!window || !window.resets_at) return "-";
+        var ms = new Date(window.resets_at).getTime() - root.nowMs;
+        return isNaN(ms) ? "?" : root.formatDuration(Math.max(0, ms), root.resetFormat);
+    }
+
+    function resetText(window, forPanel) {
+        var parts = [];
+        if (root.showResetDate) parts.push(root.resetDate(window));
+        if (root.showResetCountdown) {
+            parts.push((forPanel ? "" : (root.relativeUnits === "en" ? "in " : "через ")) + root.countdown(window));
+        }
+        if (parts.length === 0) return "";
+        return forPanel ? parts.join(" · ") : "Сброс " + parts.join(" · ");
+    }
+
+    function updatedRelative() {
+        if (!root.lastCheckedMs) return "";
+        var diff = Math.max(0, root.nowMs - root.lastCheckedMs);
+        return root.formatDuration(diff, root.updatedFormat) + (root.relativeUnits === "en" ? " ago" : " назад");
+    }
+
+    function updatedText() {
+        var absolute = root.lastUpdate;
+        var relative = root.updatedRelative();
+        if (root.updatedMode === "relative") return relative;
+        if (root.updatedMode === "both") {
+            return absolute && relative ? absolute + " · " + relative : (absolute || relative);
+        }
+        return absolute;
+    }
+
+    function connectionUpdatedText(value) {
+        if (!value) return "";
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return "";
+        var relative = root.formatDuration(Math.max(0, root.nowMs - date.getTime()))
+            + (root.relativeUnits === "en" ? " ago" : " назад");
+        if (root.updatedMode === "relative") return relative;
+        var absolute = Qt.formatDateTime(date, "HH:mm");
+        if (root.updatedMode === "both") return absolute + " · " + relative;
+        return absolute;
+    }
+
+    function nextTryText() {
+        if (root.paused || !data || !data.connections) return "";
+        var next = 0;
+        for (var i = 0; i < data.connections.length; i++) {
+            next = Math.max(next, Number(data.connections[i].next_try_at) || 0);
+        }
+        if (next <= 0) return "";
+        var seconds = next - Math.floor(root.nowMs / 1000);
+        if (seconds <= 0) return "";
+        return "Повтор через " + Math.ceil(seconds / 60) + " мин";
+    }
+
+    function rebuildEntries() {
+        root.panelEntries = root.buildPanelEntries();
+        root.windowEntries = root.buildWindowEntries();
+    }
+
+    function applyMarkerText(text) {
+        if (Date.now() < root.settingsGraceUntil) return;
+        var open = false;
+        try {
+            var state = JSON.parse(String(text).trim() || "{}");
+            open = state.open === true && (Date.now() - Number(state.ts || 0)) < 7000;
+        } catch (error) {
+            open = false;
+        }
+        if (root.settingsActive !== open) {
+            root.settingsActive = open;
+            if (!open && root.expanded) {
+                root.expanded = false;
+            }
+        }
+    }
+
+    function applyRevisionText(text) {
+        var revision = Number(String(text).trim()) || 0;
+        if (revision > root.dataRevision) {
+            root.dataRevision = revision;
+            runner.refresh(false);
+        }
+    }
+
+    function openSettings() {
+        root.settingsActive = true;
+        root.settingsGraceUntil = Date.now() + 8000;
+        Plasmoid.internalAction("configure").trigger();
+    }
+
+    function parse(text) {
+        try {
+            var parsed = JSON.parse(text.trim());
+            if (!parsed.ok) {
+                root.lastError = parsed.error || "не удалось получить данные";
+                return;
+            }
+            root.data = parsed;
+            root.refreshFilterModel();
+            root.panelEntries = root.buildPanelEntries();
+            root.windowEntries = root.buildWindowEntries();
+            root.lastError = "";
+            if (parsed.generated_at) {
+                var checked = new Date(parsed.generated_at);
+                if (!isNaN(checked.getTime())) {
+                    root.lastUpdate = Qt.formatDateTime(checked, "HH:mm");
+                    root.lastCheckedMs = checked.getTime();
+                }
+            }
+            if (parsed.errors && parsed.errors.length > 0) {
+                root.lastError = parsed.errors[0].error || "ошибка";
+            }
+            for (var i = 0; i < (parsed.connections || []).length; i++) {
+                if (parsed.connections[i].error) {
+                    root.lastError = parsed.connections[i].error;
+                    break;
+                }
+            }
+        } catch (error) {
+            root.lastError = "не удалось прочитать ответ";
+        }
+    }
+
+    P5Support.DataSource {
+        id: runner
+        engine: "executable"
+        connectedSources: []
+
+        onNewData: function (source, data) {
+            var out = data["stdout"] || "";
+            disconnectSource(source);
+            root.parse(out);
+        }
+
+        function refresh(force) {
+            var command = "python3 " + shq(root.scriptPath)
+                + " --panel-filter=" + root.panelFilter
+                + " --panel-mode=" + root.panelMode
+                + " --panel-ids=" + root.panelIds
+                + " --window-filter=" + root.windowFilter
+                + " --window-mode=" + root.windowMode
+                + " --window-ids=" + root.windowIds
+                + " --refresh-hidden=" + (root.refreshHidden ? "1" : "0");
+            if (force) command += " --force=1";
+            connectSource(command);
+        }
+    }
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: runner.refresh(false)
+    }
+
+    Timer {
+        interval: 2000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (revisionProbe.connectedSources.length > 0) return;
+            revisionProbe.connectSource(root.stateCommand("revision"));
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: root.nowMs = Date.now()
+    }
+
+    Timer {
+        interval: 1000
+        running: root.expanded || root.settingsActive
+        repeat: true
+        onTriggered: {
+            if (Date.now() < root.settingsGraceUntil) return;
+            if (markerProbe.connectedSources.length > 0) return;
+            markerProbe.connectSource(root.stateCommand("marker"));
+        }
+    }
+
+    P5Support.DataSource {
+        id: revisionProbe
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            disconnectSource(source);
+            root.applyRevisionText(data["stdout"] || "");
+        }
+    }
+
+    P5Support.DataSource {
+        id: markerProbe
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            disconnectSource(source);
+            root.applyMarkerText(data["stdout"] || "");
+        }
+    }
+
+    Connections {
+        target: Plasmoid.configuration
+        function onValueChanged(key, value) {
+            if (key === "connectionLabels" || key === "providerDisplay" || key === "providerOrder") {
+                root.rebuildEntries();
+                root.refreshFilterModel();
+            }
+            if (key === "panelMode" || key === "panelIds" || key === "windowMode"
+                    || key === "windowIds" || key === "refreshHidden"
+                    || key === "panelFilter" || key === "windowFilter") {
+                runner.refresh(false);
+            }
+        }
+    }
+
+    hideOnWindowDeactivate: !root.settingsActive
+
+    toolTipMainText: root.providerTitle
+    toolTipSubText: {
+        if (!root.data) return root.lastError || "нет данных";
+        var lines = [];
+        for (var i = 0; i < root.windowEntries.length; i++) {
+            var entry = root.windowEntries[i];
+            lines.push(root.providerName(entry.provider) + " · " + entry.label);
+            for (var j = 0; j < entry.windows.length; j++) {
+                var window = entry.windows[j];
+                lines.push("  " + root.windowTitle(window.key) + ": "
+                    + root.shownValue(window.left) + "%"
+                    + (root.resetText(window, true) ? ", сброс " + root.resetText(window, true) : ""));
+            }
+        }
+        if (root.paused) lines.push("Автопроверка остановлена. Нажми «Обновить».");
+        if (root.lastUpdate) lines.push("Обновлено: " + root.updatedText());
+        var retry = root.nextTryText();
+        if (retry) lines.push(retry);
+        return lines.join("\n") || "нет данных";
+    }
+
+    compactRepresentation: Rectangle {
+        id: compact
+
+        readonly property real fitScale: {
+            var tick = root.nowMs;
+            var available = compact.height - root.panelPadding * 2;
+            var needed = compactContent.implicitHeight;
+            if (compact.height <= 0 || needed <= 0 || needed <= available) return 1;
+            return Math.max(0.4, available / needed);
+        }
+
+        implicitWidth: {
+            var tick = root.nowMs;
+            var content = compactContent.implicitWidth * compact.fitScale;
+            if (!isFinite(content) || content <= 0) content = 28;
+            return Math.max(28, content + root.panelPadding * 2);
+        }
+        implicitHeight: {
+            var tick = root.nowMs;
+            var content = compactContent.implicitHeight * compact.fitScale;
+            if (!isFinite(content) || content <= 0) content = 24;
+            return Math.max(24, content + root.panelPadding * 2);
+        }
+        Layout.minimumWidth: implicitWidth
+        Layout.preferredWidth: implicitWidth
+        Layout.minimumHeight: implicitHeight
+        Layout.preferredHeight: implicitHeight
+        radius: 12
+        clip: true
+        color: Qt.rgba(1, 1, 1, Math.min(0.30, root.backgroundOpacity + (compactMouse.containsMouse ? 0.04 : 0)))
+        opacity: root.stale ? 0.65 : 1
+
+        RowLayout {
+            id: compactContent
+            anchors.centerIn: parent
+            spacing: 0
+            transform: Scale {
+                origin.x: compactContent.width / 2
+                origin.y: compactContent.height / 2
+                xScale: compact.fitScale
+                yScale: compact.fitScale
+            }
+
+            Text {
+                visible: root.panelEntries.length === 0
+                text: "?"
+                font.family: root.uiFont
+                font.pixelSize: root.valueFontPx()
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            Repeater {
+                model: root.panelEntries
+
+                delegate: RowLayout {
+                    required property var modelData
+                    required property int index
+                    spacing: 0
+
+                    Rectangle {
+                        visible: index > 0
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: Math.round(22 * root.panelScale)
+                        Layout.leftMargin: 5
+                        Layout.rightMargin: 5
+                        Layout.alignment: Qt.AlignVCenter
+                        color: Qt.rgba(1, 1, 1, 0.10)
+                    }
+
+                    PanelEntry {
+                        Layout.alignment: Qt.AlignVCenter
+                        entry: modelData
+                        fontFamily: root.uiFont
+                        labelPosition: root.panelLabelPosition
+                        labelAlign: root.panelLabelAlign
+                        windowLabelPosition: root.panelWindowLabelPosition
+                        windowLabelAlign: root.panelWindowLabelAlign
+                        metricLayout: root.panelMetricLayout
+                        barScope: root.panelBarScope
+                        captionPx: root.captionFontPx()
+                        windowPx: root.windowFontPx()
+                        valuePx: root.valueFontPx()
+                        resetPx: root.resetFontPx()
+                        barHeight: root.panelBarHeight
+                        captionWeight: root.weightFor(Plasmoid.configuration.panelCaptionWeight)
+                        valueWeight: root.weightFor(Plasmoid.configuration.panelValueWeight)
+                        windowWeight: root.weightFor(Plasmoid.configuration.panelCaptionWeight)
+                        resetWeight: Font.Normal
+                        metricSpacing: Math.max(4, Math.round(6 * root.panelScale))
+                    }
+                }
+            }
+        }
+
+        MouseArea {
+            id: compactMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: root.expanded = !root.expanded
+        }
+    }
+
+    fullRepresentation: ColumnLayout {
+        spacing: root.windowSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Kirigami.Icon {
+                source: "speedometer-symbolic"
+                color: root.colorFor(root.panelEntries.length > 0 ? root.panelEntries[0].left : -1)
+                implicitWidth: Math.round(22 * root.popupScale)
+                implicitHeight: Math.round(22 * root.popupScale)
+            }
+
+            PlasmaComponents3.Label {
+                text: root.providerTitle
+                font.family: root.uiFont
+                font.pixelSize: root.popupTitlePx()
+                font.weight: Font.Bold
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+        }
+
+        Repeater {
+            model: root.windowEntries
+
+            delegate: ColumnLayout {
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                Layout.topMargin: index > 0 ? root.windowSectionSpacing : 0
+                spacing: 4
+
+                Rectangle {
+                    visible: index > 0 && root.windowSeparator
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.rgba(1, 1, 1, 0.08)
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: root.providerName(modelData.provider) + " · " + modelData.label
+                        elide: Text.ElideRight
+                        font.family: root.uiFont
+                        font.pixelSize: root.popupProviderPx()
+                        font.weight: Font.DemiBold
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+
+                    PlasmaComponents3.Label {
+                        visible: root.connectionUpdatedText(modelData.checkedAt) !== ""
+                        text: "Обновлено " + root.connectionUpdatedText(modelData.checkedAt)
+                        font.family: root.uiFont
+                        font.pixelSize: root.popupUpdatedPx()
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                }
+
+                Repeater {
+                    model: modelData.windows
+
+                    delegate: QuotaCard {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        title: root.windowTitleFor(modelData.provider, modelData.key, false)
+                        value: root.shownValue(modelData.left)
+                        resetText: root.resetText(modelData, false)
+                        accent: root.colorFor(modelData.left)
+                        fontFamily: root.uiFont
+                        scale: root.popupScale
+                        cardHeight: root.windowCardHeight
+                        padding: root.windowPadding
+                        barHeight: root.windowBarHeight
+                        radius: root.windowCardRadius
+                        valueWeight: root.weightFor(Plasmoid.configuration.windowValueWeight)
+                        titleWeight: root.weightFor(Plasmoid.configuration.windowTitleWeight)
+                        titlePx: root.popupWindowPx()
+                        valuePx: root.popupValuePx()
+                        resetPx: root.popupResetPx()
+                        opacity: root.stale ? 0.65 : 1
+                    }
+                }
+            }
+        }
+
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            visible: root.windowEntries.length === 0
+            text: root.lastError || "нет данных"
+            font.family: root.uiFont
+            font.pixelSize: Math.round(11 * root.popupScale)
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.WordWrap
+        }
+
+        PlasmaComponents3.Label {
+            Layout.fillWidth: true
+            visible: root.paused
+            text: "Автопроверка остановлена: нет доступа к endpoint или нужен повторный вход. Нажми «Обновить»."
+            font.family: root.uiFont
+            font.pixelSize: Math.round(11 * root.popupScale)
+            color: Kirigami.Theme.neutralTextColor
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            PlasmaComponents3.Label {
+                visible: root.nextTryText() !== ""
+                text: root.nextTryText()
+                font.family: root.uiFont
+                font.pixelSize: Math.round(11 * root.popupScale)
+                color: Kirigami.Theme.disabledTextColor
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            PlasmaComponents3.Button {
+                Layout.fillWidth: true
+                text: "Обновить"
+                icon.name: "view-refresh"
+                font.pixelSize: Math.round(13 * root.popupScale)
+                onClicked: runner.refresh(true)
+            }
+
+            PlasmaComponents3.Button {
+                Layout.fillWidth: true
+                text: "Настройки"
+                icon.name: "configure"
+                font.pixelSize: Math.round(13 * root.popupScale)
+                onClicked: root.openSettings()
+            }
+        }
+    }
+}

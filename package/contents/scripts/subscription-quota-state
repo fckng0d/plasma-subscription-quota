@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Служебное состояние виджета в кэше пользователя."""
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+import time
+
+CACHE = pathlib.Path.home() / ".cache" / "subscription-quota"
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        return 1
+    command = sys.argv[1]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    marker = CACHE / "config-window.json"
+    revision = CACHE / "data-revision"
+
+    if command == "marker":
+        print(marker.read_text() if marker.exists() else "{}")
+        return 0
+    if command == "marker-open":
+        marker.write_text(json.dumps({"open": True, "ts": int(time.time() * 1000)}))
+        return 0
+    if command == "marker-closed":
+        marker.write_text(json.dumps({"open": False, "ts": int(time.time() * 1000)}))
+        return 0
+    if command == "revision":
+        print(revision.read_text().strip() if revision.exists() else "0")
+        return 0
+    if command == "revision-set":
+        revision.write_text(str(int(time.time() * 1000)))
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

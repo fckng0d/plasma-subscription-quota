@@ -1,0 +1,376 @@
+#!/bin/bash
+# Остаток лимитов подписки OpenCode Go.
+#
+# Ключ берётся из независимого JSON-хранилища подключений
+# (~/.config/subscription-quota/connections.json). OpenCode не нужен.
+# Кэш лежит в ~/.cache/subscription-quota.
+#
+# Защита от лишних запросов:
+#   - результат кэшируется, повторный запрос не раньше minInterval;
+#   - при ошибках включается пауза 10-60 минут (экспоненциально);
+#   - HTTP 429 уважает Retry-After;
+#   - нет сети по данным NetworkManager - запрос не делается;
+#   - ручное обновление не чаще одного раза в 30 секунд;
+#   - одновременные запуски блокируются flock.
+#
+# Использование:
+#   subscription-quota             показать остаток
+#   subscription-quota --json      вывести JSON
+#   subscription-quota --json --if-stale=120
+#                                 взять кэш, если он моложе 120 секунд
+#   subscription-quota --json --force
+#                                 обновить, игнорируя паузу после ошибки
+set -u
+
+CONNECTIONS="${SUBSCRIPTION_QUOTA_CONNECTIONS:-$HOME/.config/subscription-quota/connections.json}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/subscription-quota"
+
+mode=text
+max_age=0
+force=0
+connection_id=""
+for arg in "$@"; do
+    case "$arg" in
+        --json) mode=json ;;
+        --if-stale=*) max_age=${arg#--if-stale=} ;;
+        --force) force=1 ;;
+        --connection=*) connection_id=${arg#--connection=} ;;
+        *) echo "unknown argument: $arg" >&2; exit 2 ;;
+    esac
+done
+
+if [ ! -f "$CONNECTIONS" ]; then
+    echo "нет файла подключений: $CONNECTIONS" >&2
+    exit 2
+fi
+
+connection=$(jq -c --arg id "$connection_id" '
+    if $id != "" then
+        first(.connections[] | select(.id == $id))
+    else
+        first(.connections[] | select(.enabled != false))
+    end
+' "$CONNECTIONS" 2>/dev/null)
+
+if [ -z "$connection" ] || [ "$connection" = "null" ]; then
+    echo "подключение не найдено: ${connection_id:-первое включённое}" >&2
+    exit 2
+fi
+
+connection_id=$(jq -r '.id // ""' <<<"$connection")
+provider=$(jq -r '.provider // ""' <<<"$connection")
+safe_id=$(printf '%s' "$connection_id" | tr -c 'a-zA-Z0-9._-' '_')
+CACHE="$CACHE_DIR/status-${safe_id}.json"
+LOCK="$CACHE_DIR/.lock-${safe_id}"
+mkdir -p "$CACHE_DIR"
+
+fmt_reset() {
+    date -d "$1" '+%d.%m %H:%M' 2>/dev/null || printf '%s' "$1"
+}
+
+human() {
+    local j="$1" ok r w m
+    ok=$(jq -r '.ok' <<<"$j" 2>/dev/null)
+    r=$(jq -r '.windows.rolling.left // "?"' <<<"$j" 2>/dev/null)
+    w=$(jq -r '.windows.weekly.left // "?"' <<<"$j" 2>/dev/null)
+    m=$(jq -r '.windows.monthly.left // "?"' <<<"$j" 2>/dev/null)
+    if [ "$ok" = "true" ]; then
+        printf 'OpenCode Go  5ч %s%%  ·  неделя %s%%  ·  месяц %s%%\n' "$r" "$w" "$m"
+        printf '  сброс: 5ч %s, неделя %s, месяц %s\n' \
+            "$(fmt_reset "$(jq -r '.windows.rolling.resets_at // ""' <<<"$j")")" \
+            "$(fmt_reset "$(jq -r '.windows.weekly.resets_at // ""' <<<"$j")")" \
+            "$(fmt_reset "$(jq -r '.windows.monthly.resets_at // ""' <<<"$j")")"
+        return 0
+    fi
+    printf 'OpenCode Go: ошибка: %s\n' "$(jq -r '.error // "нет данных"' <<<"$j" 2>/dev/null)"
+    if [ "$(jq -r '.paused // false' <<<"$j" 2>/dev/null)" = "true" ]; then
+        printf '  автопроверка остановлена, нажми «Обновить» для повтора\n'
+    fi
+    if [ "$r" != "?" ]; then
+        printf '  последние данные: 5ч %s%%, неделя %s%%, месяц %s%%\n' "$r" "$w" "$m"
+    fi
+    local next
+    next=$(jq -r '.next_try_at // 0' <<<"$j" 2>/dev/null)
+    if [ "$next" -gt "$(date +%s)" ]; then
+        printf '  повтор через %s мин\n' "$(( (next - $(date +%s) + 59) / 60 ))"
+    fi
+    return 1
+}
+
+output_json() {
+    if [ "$mode" = json ]; then
+        printf '%s\n' "$1"
+    else
+        human "$1"
+    fi
+}
+
+emit_cache() {
+    local j='{"ok":false,"error":"нет данных"}'
+    if [ -f "$CACHE" ]; then
+        j=$(cat "$CACHE" 2>/dev/null) || j='{"ok":false,"error":"нет данных"}'
+    fi
+    output_json "$j"
+    [ "$(jq -r '.ok // false' <<<"$j" 2>/dev/null)" = "true" ]
+}
+
+# Один запрос за раз, даже если виджетов несколько.
+exec 9>"$LOCK"
+if ! flock -n 9; then
+    emit_cache
+    exit $?
+fi
+
+now=$(date +%s)
+
+prev_ok=false
+prev_windows=null
+prev_checked=null
+prev_fails=0
+next_try=0
+last_attempt=0
+prev_paused=false
+if [ -f "$CACHE" ]; then
+    prev_ok=$(jq -r '.ok // false' "$CACHE" 2>/dev/null || echo false)
+    prev_windows=$(jq -c '.windows // null' "$CACHE" 2>/dev/null || echo null)
+    prev_checked=$(jq -r '.checked_at // null' "$CACHE" 2>/dev/null || echo null)
+    prev_fails=$(jq -r '.fail_count // 0' "$CACHE" 2>/dev/null || echo 0)
+    next_try=$(jq -r '.next_try_at // 0' "$CACHE" 2>/dev/null || echo 0)
+    last_attempt=$(jq -r '.last_attempt_at // 0' "$CACHE" 2>/dev/null || echo 0)
+    prev_paused=$(jq -r '.paused // false' "$CACHE" 2>/dev/null || echo false)
+fi
+
+# Свежий успешный кэш.
+if [ "$force" -eq 0 ] && [ -f "$CACHE" ] && [ "$prev_ok" = "true" ] && [ "$max_age" -gt 0 ]; then
+    age=$(( now - $(stat -c %Y "$CACHE") ))
+    if [ "$age" -ge 0 ] && [ "$age" -lt "$max_age" ]; then
+        emit_cache
+        exit $?
+    fi
+fi
+
+# Пауза после ошибки.
+if [ "$force" -eq 0 ] && [ "$now" -lt "$next_try" ] && [ -f "$CACHE" ]; then
+    emit_cache
+    exit $?
+fi
+
+# Автопроверка остановлена после сетевой ошибки или неудачного входа.
+if [ "$force" -eq 0 ] && [ "$prev_paused" = "true" ] && [ -f "$CACHE" ]; then
+    emit_cache
+    exit $?
+fi
+
+# Ручное обновление не чаще раза в 30 секунд.
+if [ "$force" -eq 1 ] && [ $(( now - last_attempt )) -lt 30 ] && [ -f "$CACHE" ]; then
+    emit_cache
+    exit $?
+fi
+
+delay_for_failure() {
+    local code="$1" retry="$2" fails="$3"
+    case "$code" in
+        429)
+            if [[ "$retry" =~ ^[0-9]+$ ]] && [ "$retry" -gt 0 ]; then
+                echo "$retry"
+            else
+                echo 900
+            fi
+            return
+            ;;
+        401|403)
+            echo 3600
+            return
+            ;;
+    esac
+    if [ "$code" = "000" ]; then
+        if [ "$fails" -le 1 ]; then
+            echo 1800
+        else
+            echo 3600
+        fi
+        return
+    fi
+    case "$fails" in
+        1) echo 600 ;;
+        2) echo 1200 ;;
+        3) echo 1800 ;;
+        *) echo 3600 ;;
+    esac
+}
+
+write_failure() {
+    local error="$1" delay="$2" paused="${3:-false}" fails
+    fails=$(( prev_fails + 1 ))
+    local out
+    out=$(jq -cn \
+        --arg err "$error" \
+        --argjson fails "$fails" \
+        --argjson next "$(( now + delay ))" \
+        --argjson now "$now" \
+        --argjson windows "$prev_windows" \
+        --arg checked "$prev_checked" \
+        --argjson paused "$paused" \
+        '{
+            ok: false,
+            error: $err,
+            fail_count: $fails,
+            next_try_at: $next,
+            last_attempt_at: $now,
+            windows: $windows,
+            checked_at: (if $checked == "null" then null else $checked end),
+            stale: ($windows != null),
+            paused: $paused
+        }')
+    local tmp="$CACHE.tmp.$$"
+    printf '%s\n' "$out" > "$tmp" && mv -f "$tmp" "$CACHE"
+    output_json "$out"
+}
+
+# Если NetworkManager точно говорит, что сети нет, не тратим запрос.
+if command -v nmcli >/dev/null 2>&1; then
+    connectivity=$(timeout 2 nmcli -t -f CONNECTIVITY general 2>/dev/null || echo unknown)
+    if [ "$connectivity" = "none" ]; then
+        write_failure "нет сети" 1800 true
+        exit 1
+    fi
+fi
+
+URL=""
+auth_value=""
+account=""
+
+if [ "$provider" = "opencode-go" ]; then
+    URL="https://opencode.ai/zen/go/v1/usage"
+    auth_value=$(jq -r '.key // ""' <<<"$connection")
+    if [ -z "$auth_value" ]; then
+        write_failure "в подключении $connection_id нет ключа" 3600 true
+        exit 1
+    fi
+elif [ "$provider" = "openai" ]; then
+    URL="https://chatgpt.com/backend-api/wham/usage"
+    access=$(jq -r '.access // ""' <<<"$connection")
+    refresh=$(jq -r '.refresh // ""' <<<"$connection")
+    expires=$(jq -r '.expires // 0' <<<"$connection")
+    account=$(jq -r '.account // ""' <<<"$connection")
+
+    if [ -z "$access" ] && [ -z "$refresh" ]; then
+        write_failure "ChatGPT не подключён: нужен вход через браузер" 3600 true
+        exit 1
+    fi
+
+    if [ -n "$refresh" ] && [ $(( now * 1000 + 60000 )) -ge "$expires" ]; then
+        refresh_resp=$(mktemp "$CACHE_DIR/.refresh.XXXXXX")
+        refresh_code=$(curl -sS --max-time 15 -o "$refresh_resp" -w '%{http_code}' \
+            -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
+            --data-urlencode 'grant_type=refresh_token' \
+            --data-urlencode "refresh_token=$refresh" \
+            --data-urlencode 'client_id=app_EMoamEEZ73f0CkXaXp7hrann' \
+            'https://auth.openai.com/oauth/token' 2>/dev/null)
+        if [ "$refresh_code" = "200" ]; then
+            access=$(jq -r '.access_token // ""' "$refresh_resp" 2>/dev/null)
+            new_refresh=$(jq -r '.refresh_token // ""' "$refresh_resp" 2>/dev/null)
+            expires_in=$(jq -r '.expires_in // 3600' "$refresh_resp" 2>/dev/null)
+            if [ -n "$new_refresh" ]; then
+                refresh="$new_refresh"
+            fi
+            if [ -n "$access" ]; then
+                expires=$(( now * 1000 + expires_in * 1000 ))
+                conn_tmp="$CONNECTIONS.tmp.$$"
+                jq --arg id "$connection_id" --arg a "$access" --arg r "$refresh" --argjson e "$expires" \
+                    '(.connections[] | select(.id == $id)) |= (.access = $a | .refresh = $r | .expires = $e)' \
+                    "$CONNECTIONS" > "$conn_tmp" && mv -f "$conn_tmp" "$CONNECTIONS"
+                chmod 600 "$CONNECTIONS"
+            fi
+        fi
+        rm -f "$refresh_resp"
+    fi
+
+    if [ -z "$access" ]; then
+        write_failure "не удалось обновить вход ChatGPT, войди заново" 3600 true
+        exit 1
+    fi
+    auth_value="$access"
+else
+    write_failure "провайдер $provider не поддержан" 3600 true
+    exit 1
+fi
+
+resp=$(mktemp "$CACHE_DIR/.resp.XXXXXX")
+headers=$(mktemp "$CACHE_DIR/.head.XXXXXX")
+code=$({
+    printf 'Authorization: Bearer %s\n' "$auth_value"
+    printf 'Accept: application/json\n'
+    if [ -n "$account" ]; then
+        printf 'ChatGPT-Account-Id: %s\n' "$account"
+    fi
+} | curl -sS --max-time 10 -H @- -D "$headers" -o "$resp" -w '%{http_code}' "$URL" 2>/dev/null)
+curl_rc=$?
+
+retry_after=$(awk 'BEGIN{IGNORECASE=1} /^retry-after:/ {gsub(/\r/,"",$2); print $2}' "$headers" 2>/dev/null | tail -1)
+
+out=""
+if [ "$code" = "200" ] && [ "$curl_rc" -eq 0 ]; then
+    if [ "$provider" = "opencode-go" ]; then
+        out=$(jq -c --argjson now "$now" '
+            {ok: true,
+             provider: "opencode-go",
+             checked_at: (now | todate),
+             windows: (.usage | with_entries(
+                 .value = {left: (100 - (.value.percent | floor)),
+                           resets_at: .value.resetsAt,
+                           status: .value.status})),
+             fail_count: 0,
+             next_try_at: 0,
+             last_attempt_at: $now,
+             stale: false,
+             paused: false}
+        ' "$resp" 2>/dev/null)
+    else
+        out=$(jq -c --argjson now "$now" '
+            .rate_limit as $rl |
+            {ok: true,
+             provider: "openai",
+             plan: (.plan_type // ""),
+             checked_at: (now | todate),
+             windows: {
+                 rolling: (if $rl.primary_window and ($rl.primary_window.used_percent | type == "number")
+                           then {left: (100 - ($rl.primary_window.used_percent | floor)),
+                                 resets_at: ($rl.primary_window.reset_at | todate),
+                                 status: "ok"} else null end),
+                 weekly: (if $rl.secondary_window and ($rl.secondary_window.used_percent | type == "number")
+                          then {left: (100 - ($rl.secondary_window.used_percent | floor)),
+                                resets_at: ($rl.secondary_window.reset_at | todate),
+                                status: "ok"} else null end)
+             } | with_entries(select(.value != null)),
+             fail_count: 0,
+             next_try_at: 0,
+             last_attempt_at: $now,
+             stale: false,
+             paused: false}
+        ' "$resp" 2>/dev/null)
+    fi
+fi
+rm -f "$resp" "$headers"
+
+if [ -z "$out" ]; then
+    case "$code" in
+        200) msg="некорректный ответ (HTTP 200)" ;;
+        429) msg="слишком много запросов (HTTP 429)" ;;
+        401|403) msg="ключ не принят (HTTP $code)" ;;
+        000) msg="нет связи с opencode.ai" ;;
+        *) msg="HTTP $code" ;;
+    esac
+    delay=$(delay_for_failure "$code" "$retry_after" $(( prev_fails + 1 )))
+    paused=false
+    if [ "$code" = "000" ] || [ "$code" = "200" ] || [ "$code" = "401" ] || [ "$code" = "403" ]; then
+        paused=true
+    fi
+    write_failure "$msg" "$delay" "$paused"
+    exit 1
+fi
+
+tmp="$CACHE.tmp.$$"
+printf '%s\n' "$out" > "$tmp" && mv -f "$tmp" "$CACHE"
+
+output_json "$out"

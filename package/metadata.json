@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Subscription Quota"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Остаток лимитов подписок: OpenCode Go, ChatGPT и другие",
+        "Description[en]": "Remaining subscription limits: OpenCode Go, ChatGPT and others",
+        "Icon": "speedometer",
+        "Id": "org.subscription.quota",
+        "License": "MIT",
+        "Name": "Subscription Quota",
+        "Name[ru]": "Лимиты подписок",
+        "Version": "1.2"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

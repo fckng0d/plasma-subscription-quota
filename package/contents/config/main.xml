@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+
+    <group name="General">
+        <entry name="connectionLabels" type="String">
+            <label>Display names for connections as JSON.</label>
+            <default>{}</default>
+        </entry>
+        <entry name="providerDisplay" type="String">
+            <label>Per provider display settings as JSON.</label>
+            <default>{"opencode-go":{"panelWindow":"monthly","panelWindows":["monthly"],"panelWindowLabels":true,"windowLabels":{},"windowWindows":["rolling","weekly","monthly"],"panelCaption":true,"panelBar":true,"panelReset":false,"panelLabel":""},"openai":{"panelWindow":"weekly","panelWindows":["rolling","weekly"],"panelWindowLabels":true,"windowLabels":{},"windowWindows":["rolling","weekly"],"panelCaption":true,"panelBar":true,"panelReset":false,"panelLabel":""}}</default>
+        </entry>
+        <entry name="windowLabelLanguage" type="String">
+            <label>Window label language: ru or en.</label>
+            <default>en</default>
+        </entry>
+        <entry name="providerOrder" type="String">
+            <label>Provider display order, comma separated.</label>
+            <default>opencode-go,openai</default>
+        </entry>
+        <entry name="fontChoice" type="String">
+            <label>Panel font.</label>
+            <default>Adwaita Sans</default>
+        </entry>
+        <entry name="windowPadding" type="Int">
+            <label>Expanded window padding, pixels.</label>
+            <default>10</default>
+            <min>0</min>
+            <max>30</max>
+        </entry>
+        <entry name="windowSpacing" type="Int">
+            <label>Expanded window row spacing, pixels.</label>
+            <default>6</default>
+            <min>0</min>
+            <max>20</max>
+        </entry>
+        <entry name="windowSectionSpacing" type="Int">
+            <label>Expanded window space between providers, pixels.</label>
+            <default>10</default>
+            <min>0</min>
+            <max>30</max>
+        </entry>
+        <entry name="windowSeparator" type="Bool">
+            <label>Show a thin line between providers.</label>
+            <default>true</default>
+        </entry>
+        <entry name="windowBarHeight" type="Int">
+            <label>Expanded window bar thickness, pixels.</label>
+            <default>4</default>
+            <min>1</min>
+            <max>10</max>
+        </entry>
+        <entry name="windowCardHeight" type="Int">
+            <label>Expanded window row height, pixels.</label>
+            <default>60</default>
+            <min>40</min>
+            <max>120</max>
+        </entry>
+        <entry name="windowCardRadius" type="Int">
+            <label>Expanded window row corner radius, pixels.</label>
+            <default>10</default>
+            <min>0</min>
+            <max>24</max>
+        </entry>
+        <entry name="windowValueWeight" type="String">
+            <label>Expanded window value font weight.</label>
+            <default>DemiBold</default>
+        </entry>
+        <entry name="windowTitleWeight" type="String">
+            <label>Expanded window title font weight.</label>
+            <default>DemiBold</default>
+        </entry>
+        <entry name="panelMetricLayout" type="String">
+            <label>Panel metric layout: stack, inline, value_bar, bar_value, value_only.</label>
+            <default>stack</default>
+        </entry>
+        <entry name="panelBarScope" type="String">
+            <label>Panel bar width: value or block.</label>
+            <default>value</default>
+        </entry>
+        <entry name="panelLabelPosition" type="String">
+            <label>Panel provider label position: above, left, right, hidden.</label>
+            <default>left</default>
+        </entry>
+        <entry name="panelWindowLabelPosition" type="String">
+            <label>Panel limit name position: above, left, right, below, hidden.</label>
+            <default>above</default>
+        </entry>
+        <entry name="panelWindowLabelAlign" type="String">
+            <label>Panel limit name alignment: left, center, right.</label>
+            <default>center</default>
+        </entry>
+        <entry name="panelLabelAlign" type="String">
+            <label>Panel provider label alignment: left, center, right.</label>
+            <default>center</default>
+        </entry>
+        <entry name="panelCaptionScale" type="Int">
+            <label>Panel provider label font scale, percent.</label>
+            <default>140</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelWindowScale" type="Int">
+            <label>Panel window label font scale, percent.</label>
+            <default>200</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelValueScale" type="Int">
+            <label>Panel value font scale, percent.</label>
+            <default>120</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelResetScale" type="Int">
+            <label>Panel reset font scale, percent.</label>
+            <default>135</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupTitleScale" type="Int">
+            <label>Popup title font scale, percent.</label>
+            <default>100</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupProviderScale" type="Int">
+            <label>Popup provider header font scale, percent.</label>
+            <default>120</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupWindowScale" type="Int">
+            <label>Popup window title font scale, percent.</label>
+            <default>100</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupValueScale" type="Int">
+            <label>Popup value font scale, percent.</label>
+            <default>100</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupResetScale" type="Int">
+            <label>Popup reset font scale, percent.</label>
+            <default>120</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupUpdatedScale" type="Int">
+            <label>Popup updated label font scale, percent.</label>
+            <default>130</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelScale" type="Int">
+            <label>Panel text scale, percent.</label>
+            <default>200</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupScale" type="Int">
+            <label>Expanded window text scale, percent.</label>
+            <default>100</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelLayout" type="String">
+            <label>Panel element layout.</label>
+            <default>inline</default>
+        </entry>
+        <entry name="panelPadding" type="Int">
+            <label>Panel padding, pixels.</label>
+            <default>7</default>
+            <min>0</min>
+            <max>20</max>
+        </entry>
+        <entry name="panelBarHeight" type="Int">
+            <label>Panel bar thickness, pixels.</label>
+            <default>4</default>
+            <min>1</min>
+            <max>8</max>
+        </entry>
+        <entry name="panelValueWeight" type="String">
+            <label>Panel value font weight.</label>
+            <default>Medium</default>
+        </entry>
+        <entry name="panelCaptionWeight" type="String">
+            <label>Panel caption font weight.</label>
+            <default>Normal</default>
+        </entry>
+        <entry name="backgroundOpacity" type="Int">
+            <label>Panel background tint, percent.</label>
+            <default>0</default>
+            <min>0</min>
+            <max>30</max>
+        </entry>
+        <entry name="monochrome" type="Bool">
+            <label>Use the normal text color instead of quota colors.</label>
+            <default>false</default>
+        </entry>
+        <entry name="colorBrightness" type="Int">
+            <label>Color brightness, percent.</label>
+            <default>70</default>
+            <min>50</min>
+            <max>150</max>
+        </entry>
+        <entry name="showResetDate" type="Bool">
+            <label>Show the reset date and time.</label>
+            <default>false</default>
+        </entry>
+        <entry name="showResetCountdown" type="Bool">
+            <label>Show the time left until reset.</label>
+            <default>true</default>
+        </entry>
+        <entry name="updatedMode" type="String">
+            <label>How to show the last update time.</label>
+            <default>relative</default>
+        </entry>
+        <entry name="panelFilter" type="String">
+            <label>Quick panel filter: all, provider or connection.</label>
+            <default>all</default>
+        </entry>
+        <entry name="windowFilter" type="String">
+            <label>Quick window filter: all, provider or connection.</label>
+            <default>all</default>
+        </entry>
+        <entry name="panelMode" type="String">
+            <label>Panel display mode: all or selected.</label>
+            <default>all</default>
+        </entry>
+        <entry name="panelIds" type="String">
+            <label>Panel connection ids, comma separated.</label>
+            <default></default>
+        </entry>
+        <entry name="windowMode" type="String">
+            <label>Window display mode: all or selected.</label>
+            <default>all</default>
+        </entry>
+        <entry name="windowIds" type="String">
+            <label>Window connection ids, comma separated.</label>
+            <default></default>
+        </entry>
+        <entry name="refreshHidden" type="Bool">
+            <label>Refresh hidden subscriptions in the background.</label>
+            <default>true</default>
+        </entry>
+        <entry name="percentMode" type="String">
+            <label>Show remaining or used quota.</label>
+            <default>left</default>
+        </entry>
+        <entry name="relativeUnits" type="String">
+            <label>Relative time units: ru or en.</label>
+            <default>en</default>
+        </entry>
+        <entry name="resetFormat" type="String">
+            <label>Time format until reset.</label>
+            <default>compact</default>
+        </entry>
+        <entry name="updatedFormat" type="String">
+            <label>Time format for the last update.</label>
+            <default>short</default>
+        </entry>
+        <entry name="warnBelow" type="Int">
+            <label>Yellow color below this remaining percent.</label>
+            <default>50</default>
+            <min>0</min>
+            <max>100</max>
+        </entry>
+        <entry name="lowBelow" type="Int">
+            <label>Red color below this remaining percent.</label>
+            <default>20</default>
+            <min>0</min>
+            <max>100</max>
+        </entry>
+    </group>
+</kcfg>
