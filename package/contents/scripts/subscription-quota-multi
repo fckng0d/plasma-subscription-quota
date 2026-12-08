@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -40,6 +41,23 @@ def ids(value: str) -> set[str]:
     return {part.strip() for part in value.split(",") if part.strip()}
 
 
+def cache_root() -> pathlib.Path:
+    base = os.environ.get("XDG_CACHE_HOME")
+    root = pathlib.Path(base) if base else pathlib.Path.home() / ".cache"
+    return root / "subscription-quota"
+
+
+def cached_result(connection_id: str):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", connection_id)
+    path = cache_root() / f"status-{safe}.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--panel-mode", default="all")
@@ -50,6 +68,7 @@ def main() -> int:
     parser.add_argument("--window-ids", default="")
     parser.add_argument("--refresh-hidden", type=int, default=1)
     parser.add_argument("--force", type=int, default=0)
+    parser.add_argument("--cached-only", type=int, default=0)
     args = parser.parse_args()
 
     data = load()
@@ -103,43 +122,48 @@ def main() -> int:
             continue
         row = enabled[connection_id]
         provider = row.get("provider", "")
-        provider_cfg = data.get("providers", {}).get(provider, {})
-        minutes = provider_cfg.get("pollMinutes", 10)
-        try:
-            minutes = max(1, min(240, int(minutes)))
-        except (TypeError, ValueError):
-            minutes = 10
-        ttl = max(30, minutes * 60 - 15)
-        command = ["/bin/bash", QUOTA, "--json", f"--if-stale={ttl}", f"--connection={connection_id}"]
-        if args.force:
-            command.append("--force")
-        try:
-            completed = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                timeout=25,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            errors.append({"id": connection_id, "error": "timeout"})
-            continue
-        try:
-            result = json.loads(completed.stdout)
-        except json.JSONDecodeError:
-            errors.append({"id": connection_id, "error": "invalid output"})
-            continue
+        if args.cached_only:
+            result = cached_result(connection_id)
+            if result is None:
+                continue
+        else:
+            provider_cfg = data.get("providers", {}).get(provider, {})
+            minutes = provider_cfg.get("pollMinutes", 10)
+            try:
+                minutes = max(1, min(240, int(minutes)))
+            except (TypeError, ValueError):
+                minutes = 10
+            ttl = max(30, minutes * 60 - 15)
+            command = ["/bin/bash", QUOTA, "--json", f"--if-stale={ttl}", f"--connection={connection_id}"]
+            if args.force:
+                command.append("--force")
+            try:
+                completed = subprocess.run(
+                    command,
+                    capture_output=True,
+                    text=True,
+                    timeout=25,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                errors.append({"id": connection_id, "error": "timeout"})
+                continue
+            try:
+                result = json.loads(completed.stdout)
+            except json.JSONDecodeError:
+                errors.append({"id": connection_id, "error": "invalid output"})
+                continue
+            if completed.returncode != 0 and result.get("ok") is not False:
+                errors.append({"id": connection_id, "error": "exit " + str(completed.returncode)})
         result.setdefault("id", connection_id)
         result.setdefault("provider", provider)
         result.setdefault("label", row.get("label", connection_id))
         results[connection_id] = result
-        if completed.returncode != 0 and result.get("ok") is not False:
-            errors.append({"id": connection_id, "error": "exit " + str(completed.returncode)})
 
     ordered = [results[key] for key in order if key in visible and key in results]
     print(json.dumps({
         "ok": True,
-        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "generated_at": None if args.cached_only else __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
         "panel": [key for key in order if key in panel],
         "window": [key for key in order if key in window],
         "visible": [key for key in order if key in visible],

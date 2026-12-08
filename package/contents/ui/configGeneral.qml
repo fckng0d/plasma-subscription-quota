@@ -17,6 +17,8 @@ KCM.SimpleKCM {
     property string cfg_providerOrder: "opencode-go,openai"
     property string cfg_windowLabelLanguage: "en"
     property alias cfg_refreshHidden: hiddenCheck.checked
+    property alias cfg_autoRefresh: autoRefreshCheck.checked
+    property alias cfg_showPanel: showPanelCheck.checked
     property string cfg_panelMetricLayout: "inline"
     property string cfg_panelBarScope: "block"
     property string cfg_panelLabelPosition: "left"
@@ -526,7 +528,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Кнопка «Применить» сохраняет отображение и оформление. Подключения, их подписи и интервалы опроса сохраняются сразу."
+            text: "Кнопка «Применить» сохраняет отображение, оформление и режим обновления. Подключения, их подписи и интервалы опроса сохраняются сразу."
             font: Kirigami.Theme.smallFont
             opacity: 0.8
         }
@@ -598,11 +600,6 @@ KCM.SimpleKCM {
                     }
                 }
             }
-        }
-
-        CheckBox {
-            id: hiddenCheck
-            text: "Обновлять скрытые подписки в фоне"
         }
 
         RowLayout {
@@ -703,6 +700,38 @@ KCM.SimpleKCM {
             text: "OpenCode нужен ключ oc_sk_... из OpenCode Console. ChatGPT входит через браузер."
             font: Kirigami.Theme.smallFont
             opacity: 0.7
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: "Обновление"
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+            Layout.topMargin: 10
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
+        CheckBox {
+            id: autoRefreshCheck
+            text: "Автоматически обновлять данные"
+        }
+        Label {
+            visible: !autoRefreshCheck.checked
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            text: "Данные не будут обновляться сами. Кнопка «Обновить» в окне продолжит работать, а в окне появится пометка."
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+        }
+
+        CheckBox {
+            id: hiddenCheck
+            enabled: autoRefreshCheck.checked
+            text: "Обновлять скрытые подписки в фоне"
         }
 
         Label {
@@ -1091,6 +1120,20 @@ KCM.SimpleKCM {
         }
         Kirigami.Separator {
             Layout.fillWidth: true
+        }
+
+        CheckBox {
+            id: showPanelCheck
+            text: "Показывать лимиты в панели"
+        }
+        Label {
+            visible: !showPanelCheck.checked
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            text: "Если выключено, в панели остаётся только значок. Окно по клику работает как обычно."
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
         }
 
         GridLayout {

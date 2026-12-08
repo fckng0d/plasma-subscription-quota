@@ -75,6 +75,10 @@ Callback слушает `http://localhost:1455` или `http://localhost:1457`.
 Скрипты лежат внутри пакета виджета в `contents/scripts` и вызываются через
 `python3` или `bash`. Копировать их в `~/.local/bin` не нужно.
 
+Автообновление можно выключить в настройках. Тогда виджет не делает сетевых
+запросов, показывает последние данные из кэша, а обновить вручную можно
+кнопкой «Обновить» в окне.
+
 Используются неофициальные endpoint'ы:
 
 - OpenCode: `https://opencode.ai/zen/go/v1/usage`
@@ -115,6 +119,18 @@ systemctl --user restart plasma-plasmashell
 
 ```bash
 qmllint package/contents/ui/*.qml
+```
+
+Быстрый перезапуск `plasmashell` после правок QML:
+
+```bash
+./dev-reload.sh
+```
+
+Если изменения не подхватились, сбросить кэш QML и перезапустить:
+
+```bash
+./dev-reload.sh --clear-cache
 ```
 
 Установка текущей версии из папки:

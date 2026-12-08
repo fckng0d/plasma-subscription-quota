@@ -250,6 +250,14 @@
             <label>Refresh hidden subscriptions in the background.</label>
             <default>true</default>
         </entry>
+        <entry name="autoRefresh" type="Bool">
+            <label>Automatically refresh quota data.</label>
+            <default>true</default>
+        </entry>
+        <entry name="showPanel" type="Bool">
+            <label>Show quota details in the panel. When off, only the icon is shown.</label>
+            <default>true</default>
+        </entry>
         <entry name="percentMode" type="String">
             <label>Show remaining or used quota.</label>
             <default>left</default>

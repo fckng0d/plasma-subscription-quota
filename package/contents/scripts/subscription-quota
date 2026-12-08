@@ -358,12 +358,12 @@ if [ -z "$out" ]; then
         200) msg="некорректный ответ (HTTP 200)" ;;
         429) msg="слишком много запросов (HTTP 429)" ;;
         401|403) msg="ключ не принят (HTTP $code)" ;;
-        000) msg="нет связи с opencode.ai" ;;
+        000) msg="нет связи с провайдером" ;;
         *) msg="HTTP $code" ;;
     esac
     delay=$(delay_for_failure "$code" "$retry_after" $(( prev_fails + 1 )))
     paused=false
-    if [ "$code" = "000" ] || [ "$code" = "200" ] || [ "$code" = "401" ] || [ "$code" = "403" ]; then
+    if [ "$code" = "401" ] || [ "$code" = "403" ]; then
         paused=true
     fi
     write_failure "$msg" "$delay" "$paused"

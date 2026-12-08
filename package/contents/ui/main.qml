@@ -103,6 +103,8 @@ PlasmoidItem {
     readonly property string windowMode: Plasmoid.configuration.windowMode || "all"
     readonly property string windowIds: Plasmoid.configuration.windowIds || ""
     readonly property bool refreshHidden: Plasmoid.configuration.refreshHidden !== false
+    readonly property bool autoRefresh: Plasmoid.configuration.autoRefresh !== false
+    readonly property bool showPanel: Plasmoid.configuration.showPanel !== false
 
     readonly property real panelScale: {
         var scale = Number(Plasmoid.configuration.panelScale);
@@ -697,7 +699,7 @@ PlasmoidItem {
     }
 
     function nextTryText() {
-        if (root.paused || !data || !data.connections) return "";
+        if (!root.autoRefresh || root.paused || !data || !data.connections) return "";
         var next = 0;
         for (var i = 0; i < data.connections.length; i++) {
             next = Math.max(next, Number(data.connections[i].next_try_at) || 0);
@@ -734,7 +736,7 @@ PlasmoidItem {
         var revision = Number(String(text).trim()) || 0;
         if (revision > root.dataRevision) {
             root.dataRevision = revision;
-            runner.refresh(false);
+            root.reloadData();
         }
     }
 
@@ -788,7 +790,7 @@ PlasmoidItem {
             root.parse(out);
         }
 
-        function refresh(force) {
+        function refresh(force, cached) {
             var command = "python3 " + shq(root.scriptPath)
                 + " --panel-filter=" + root.panelFilter
                 + " --panel-mode=" + root.panelMode
@@ -798,13 +800,30 @@ PlasmoidItem {
                 + " --window-ids=" + root.windowIds
                 + " --refresh-hidden=" + (root.refreshHidden ? "1" : "0");
             if (force) command += " --force=1";
+            if (cached) command += " --cached-only=1";
             connectSource(command);
         }
+
+        function refreshCached() {
+            refresh(false, true);
+        }
+    }
+
+    function reloadData() {
+        if (root.autoRefresh) {
+            runner.refresh(false);
+        } else {
+            runner.refreshCached();
+        }
+    }
+
+    Component.onCompleted: {
+        if (!root.autoRefresh) root.reloadData();
     }
 
     Timer {
         interval: 60000
-        running: true
+        running: root.autoRefresh
         repeat: true
         triggeredOnStart: true
         onTriggered: runner.refresh(false)
@@ -869,7 +888,7 @@ PlasmoidItem {
             if (key === "panelMode" || key === "panelIds" || key === "windowMode"
                     || key === "windowIds" || key === "refreshHidden"
                     || key === "panelFilter" || key === "windowFilter") {
-                runner.refresh(false);
+                root.reloadData();
             }
         }
     }
@@ -890,7 +909,8 @@ PlasmoidItem {
                     + (root.resetText(window, true) ? ", сброс " + root.resetText(window, true) : ""));
             }
         }
-        if (root.paused) lines.push("Автопроверка остановлена. Нажми «Обновить».");
+        if (root.autoRefresh && root.paused) lines.push("Автопроверка остановлена: провайдер отклонил ключ или сессию.");
+        if (!root.autoRefresh) lines.push("Автоотслеживание выключено.");
         if (root.lastUpdate) lines.push("Обновлено: " + root.updatedText());
         var retry = root.nextTryText();
         if (retry) lines.push(retry);
@@ -900,8 +920,22 @@ PlasmoidItem {
     compactRepresentation: Rectangle {
         id: compact
 
-        readonly property real fitScale: {
+        readonly property real panelThickness: {
+            if (Plasmoid.formFactor === PlasmaCore.Types.Vertical) {
+                return compact.width > 0 ? compact.width : compact.height;
+            }
+            return compact.height > 0 ? compact.height : compact.width;
+        }
+        readonly property real iconSide: {
             var tick = root.nowMs;
+            var available = compact.panelThickness - root.panelPadding * 2;
+            var preferred = Math.round(24 * root.panelScale);
+            var side = Math.min(available, preferred);
+            if (!isFinite(side) || side <= 0) side = preferred;
+            return Math.max(14, Math.round(side));
+        }
+
+        readonly property real fitScale: {
             var available = compact.height - root.panelPadding * 2;
             var needed = compactContent.implicitHeight;
             if (compact.height <= 0 || needed <= 0 || needed <= available) return 1;
@@ -909,20 +943,21 @@ PlasmoidItem {
         }
 
         implicitWidth: {
+            if (!root.showPanel) return compact.iconSide + root.panelPadding * 2;
             var tick = root.nowMs;
             var content = compactContent.implicitWidth * compact.fitScale;
             if (!isFinite(content) || content <= 0) content = 28;
             return Math.max(28, content + root.panelPadding * 2);
         }
         implicitHeight: {
-            var tick = root.nowMs;
-            var content = compactContent.implicitHeight * compact.fitScale;
+            if (!root.showPanel) return compact.iconSide + root.panelPadding * 2;
+            var content = compactContent.implicitHeight;
             if (!isFinite(content) || content <= 0) content = 24;
             return Math.max(24, content + root.panelPadding * 2);
         }
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
-        Layout.minimumHeight: implicitHeight
+        Layout.minimumHeight: 0
         Layout.preferredHeight: implicitHeight
         radius: 12
         clip: true
@@ -933,6 +968,7 @@ PlasmoidItem {
             id: compactContent
             anchors.centerIn: parent
             spacing: 0
+            visible: root.showPanel
             transform: Scale {
                 origin.x: compactContent.width / 2
                 origin.y: compactContent.height / 2
@@ -991,6 +1027,16 @@ PlasmoidItem {
             }
         }
 
+        Kirigami.Icon {
+            id: compactIcon
+            anchors.centerIn: parent
+            visible: !root.showPanel
+            source: "speedometer-symbolic"
+            color: root.colorFor(root.panelEntries.length > 0 ? root.panelEntries[0].left : -1)
+            implicitWidth: compact.iconSide
+            implicitHeight: compact.iconSide
+        }
+
         MouseArea {
             id: compactMouse
             anchors.fill: parent
@@ -1022,6 +1068,42 @@ PlasmoidItem {
 
             Item {
                 Layout.fillWidth: true
+            }
+        }
+
+        Rectangle {
+            visible: !root.autoRefresh
+            Layout.fillWidth: true
+            implicitHeight: autoRefreshBanner.implicitHeight + 16
+            Layout.preferredHeight: implicitHeight
+            radius: 8
+            color: Qt.rgba(1, 1, 0.4, 0.10)
+
+            RowLayout {
+                id: autoRefreshBanner
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: 8
+                spacing: 6
+
+                Kirigami.Icon {
+                    source: "media-playback-pause-symbolic"
+                    color: Kirigami.Theme.neutralTextColor
+                    implicitWidth: Math.round(16 * root.popupScale)
+                    implicitHeight: Math.round(16 * root.popupScale)
+                }
+
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    text: (root.data && root.data.connections && root.data.connections.length > 0)
+                        ? "Автоотслеживание выключено. Показаны последние сохранённые данные."
+                        : "Автоотслеживание выключено. Нажми «Обновить», чтобы загрузить данные."
+                    wrapMode: Text.WordWrap
+                    font.family: root.uiFont
+                    font.pixelSize: Math.round(11 * root.popupScale)
+                    color: Kirigami.Theme.neutralTextColor
+                }
             }
         }
 
@@ -1094,7 +1176,7 @@ PlasmoidItem {
 
         PlasmaComponents3.Label {
             Layout.fillWidth: true
-            visible: root.windowEntries.length === 0
+            visible: root.windowEntries.length === 0 && (root.autoRefresh || root.lastError !== "")
             text: root.lastError || "нет данных"
             font.family: root.uiFont
             font.pixelSize: Math.round(11 * root.popupScale)
@@ -1104,8 +1186,8 @@ PlasmoidItem {
 
         PlasmaComponents3.Label {
             Layout.fillWidth: true
-            visible: root.paused
-            text: "Автопроверка остановлена: нет доступа к endpoint или нужен повторный вход. Нажми «Обновить»."
+            visible: root.paused && root.autoRefresh
+            text: "Автопроверка остановлена: провайдер отклонил ключ или сессию. Нажми «Обновить»; если не поможет, обнови ключ или войди заново."
             font.family: root.uiFont
             font.pixelSize: Math.round(11 * root.popupScale)
             color: Kirigami.Theme.neutralTextColor
