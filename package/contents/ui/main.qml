@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.core as PlasmaCore
@@ -132,6 +133,93 @@ PlasmoidItem {
     }
 
 
+
+    function shortDate(value) {
+        var date = new Date(String(value) + "T12:00:00");
+        return isNaN(date.getTime()) ? value : Qt.formatDate(date, "dd.MM");
+    }
+
+    function openCharts(connectionId) {
+        root.chartsVisible = true;
+        if (connectionId) root.chartsSelectedId = connectionId;
+        root.chartsData = null;
+        root.chartsError = "";
+        root.loadCharts();
+        if (chartsDialog.visibility === Window.Minimized) {
+            chartsDialog.showNormal();
+        } else if (chartsDialog.visibility === Window.Hidden) {
+            chartsDialog.show();
+        }
+        chartsDialog.raise();
+        chartsDialog.requestActivate();
+    }
+
+    function closeCharts() {
+        chartsDialog.close();
+        root.chartsVisible = false;
+        root.chartsData = null;
+        root.chartsError = "";
+    }
+
+    function setChartsDays(days) {
+        if (root.chartsDays === days) return;
+        root.chartsDays = days;
+        root.chartsData = null;
+        root.loadCharts();
+    }
+
+    function loadCharts() {
+        root.chartsError = "";
+        historyRunner.connectSource(
+            "python3 " + shq(root.historyPath) + " --all --days=" + root.chartsDays);
+    }
+
+    function findChart(connectionId, windowKey) {
+        if (!root.chartsData || !root.chartsData.charts) return null;
+        var list = root.chartsData.charts;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].connection === connectionId && list[i].window === windowKey) {
+                return list[i];
+            }
+        }
+        return null;
+    }
+
+    readonly property var chartGroups: {
+        var groups = [];
+        var list = root.data && root.data.connections ? root.data.connections : [];
+        var order = ["rolling", "weekly", "monthly"];
+        for (var i = 0; i < list.length; i++) {
+            var connection = list[i];
+            if (!connection.windows) continue;
+            var keys = [];
+            for (var k = 0; k < order.length; k++) {
+                if (connection.windows[order[k]]) keys.push(order[k]);
+            }
+            if (keys.length === 0) keys = Object.keys(connection.windows);
+            var charts = [];
+            for (var j = 0; j < keys.length; j++) {
+                var key = keys[j];
+                charts.push({
+                    key: key,
+                    title: root.windowTitle(key),
+                    shortTitle: root.windowShortTitle(key),
+                    left: Number(connection.windows[key].left),
+                    data: root.findChart(connection.id, key)
+                });
+            }
+            if (charts.length > 0) {
+                groups.push({
+                    id: connection.id,
+                    provider: connection.provider,
+                    label: root.connectionLabel(connection),
+                    charts: charts
+                });
+            }
+        }
+        return groups;
+    }
+
     readonly property string scriptsDir: {
         var url = String(Qt.resolvedUrl("../scripts/"));
         if (url.indexOf("file://") === 0) url = url.substring(7);
@@ -140,6 +228,7 @@ PlasmoidItem {
     readonly property string scriptPath: scriptsDir + "/subscription-quota-multi"
     readonly property string statePath: scriptsDir + "/subscription-quota-state"
     readonly property string loginPath: scriptsDir + "/subscription-quota-chatgpt-login"
+    readonly property string historyPath: scriptsDir + "/subscription-quota-history"
 
     function shq(value) {
         return "'" + String(value).replace(/'/g, "'\\''") + "'";
@@ -171,6 +260,38 @@ PlasmoidItem {
     property var notifiedKeys: ({})
     property var lastResetTimes: ({})
     property bool notificationsPrimed: false
+    property bool chartsVisible: false
+    property int chartsDays: 7
+    property var chartsData: null
+    property string chartsError: ""
+    property string chartsSelectedId: ""
+    readonly property string effectiveChartsSelectedId: {
+        var groups = root.chartGroups;
+        if (groups.length === 0) return "";
+        for (var i = 0; i < groups.length; i++) {
+            if (groups[i].id === root.chartsSelectedId) return groups[i].id;
+        }
+        return groups[0].id;
+    }
+    readonly property var selectedChartGroups: {
+        var groups = root.chartGroups;
+        var id = root.effectiveChartsSelectedId;
+        for (var i = 0; i < groups.length; i++) {
+            if (groups[i].id === id) return [groups[i]];
+        }
+        return [];
+    }
+    readonly property var chartsProviderModel: {
+        var groups = root.chartGroups;
+        var model = [];
+        for (var i = 0; i < groups.length; i++) {
+            model.push({
+                label: root.providerName(groups[i].provider) + " · " + groups[i].label,
+                value: groups[i].id
+            });
+        }
+        return model;
+    }
 
     readonly property var connectionLabelsMap: {
         var raw = Plasmoid.configuration.connectionLabels;
@@ -845,6 +966,7 @@ PlasmoidItem {
             root.panelEntries = root.buildPanelEntries();
             root.windowEntries = root.buildWindowEntries();
             root.lastError = "";
+            if (root.chartsVisible) root.loadCharts();
             if (parsed.generated_at) {
                 var checked = new Date(parsed.generated_at);
                 if (!isNaN(checked.getTime())) {
@@ -933,6 +1055,29 @@ PlasmoidItem {
         connectedSources: []
         onNewData: function (source, data) {
             disconnectSource(source);
+        }
+    }
+
+    P5Support.DataSource {
+        id: historyRunner
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            disconnectSource(source);
+            var out = data["stdout"] || "";
+            try {
+                var parsed = JSON.parse(out.trim());
+                if (!parsed.ok) {
+                    root.chartsData = null;
+                    root.chartsError = root.tr("Could not load history");
+                    return;
+                }
+                root.chartsData = parsed;
+                root.chartsError = "";
+            } catch (error) {
+                root.chartsData = null;
+                root.chartsError = root.tr("Could not load history");
+            }
         }
     }
 
@@ -1172,248 +1317,562 @@ PlasmoidItem {
         }
     }
 
-    fullRepresentation: ColumnLayout {
-        spacing: root.windowSpacing
+    Window {
+        id: chartsDialog
+        width: Math.round(1000 * root.popupScale)
+        height: Math.round(760 * root.popupScale)
+        minimumWidth: Math.round(760 * root.popupScale)
+        minimumHeight: Math.round(480 * root.popupScale)
+        title: root.tr("Activity")
+        color: Kirigami.Theme.backgroundColor
+        flags: Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint
+            | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint
+            | Qt.WindowCloseButtonHint
+        onVisibleChanged: root.chartsVisible = visible
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+        Item {
+            width: chartsDialog.width
+            height: chartsDialog.height
 
-            Kirigami.Icon {
-                source: "speedometer-symbolic"
-                color: root.colorFor(root.panelEntries.length > 0 ? root.panelEntries[0].left : -1)
-                implicitWidth: Math.round(22 * root.popupScale)
-                implicitHeight: Math.round(22 * root.popupScale)
+            Shortcut {
+                sequence: "Escape"
+                onActivated: root.closeCharts()
             }
 
-            PlasmaComponents3.Label {
-                text: root.providerTitle
-                font.family: root.uiFont
-                font.pixelSize: root.popupTitlePx()
-                font.weight: Font.Bold
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-        }
-
-        Rectangle {
-            visible: !root.autoRefresh
-            Layout.fillWidth: true
-            implicitHeight: autoRefreshBanner.implicitHeight + 16
-            Layout.preferredHeight: implicitHeight
-            radius: 8
-            color: Qt.rgba(1, 1, 0.4, 0.10)
-
-            RowLayout {
-                id: autoRefreshBanner
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: 8
-                spacing: 6
-
-                Kirigami.Icon {
-                    source: "media-playback-pause-symbolic"
-                    color: Kirigami.Theme.neutralTextColor
-                    implicitWidth: Math.round(16 * root.popupScale)
-                    implicitHeight: Math.round(16 * root.popupScale)
-                }
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    text: (root.data && root.data.connections && root.data.connections.length > 0)
-                        ? root.tr("Automatic tracking is off. Showing the last saved data.")
-                        : root.tr("Automatic tracking is off. Press Refresh to load data.")
-                    wrapMode: Text.WordWrap
-                    font.family: root.uiFont
-                    font.pixelSize: Math.round(11 * root.popupScale)
-                    color: Kirigami.Theme.neutralTextColor
-                }
-            }
-        }
-
-        Repeater {
-            model: root.windowEntries
-
-            delegate: ColumnLayout {
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                Layout.topMargin: index > 0 ? root.windowSectionSpacing : 0
-                spacing: 4
-
-                Rectangle {
-                    visible: index > 0 && root.windowSeparator
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Qt.rgba(1, 1, 1, 0.08)
-                }
+            ColumnLayout {
+                id: chartsRoot
+                anchors.fill: parent
+                anchors.margins: Math.max(10, Math.round(14 * root.popupScale))
+                spacing: root.windowSpacing
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 6
 
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        text: root.providerName(modelData.provider) + " · " + modelData.label
-                        elide: Text.ElideRight
+                        text: root.tr("Activity")
                         font.family: root.uiFont
-                        font.pixelSize: root.popupProviderPx()
-                        font.weight: Font.DemiBold
-                        color: Kirigami.Theme.disabledTextColor
+                        font.pixelSize: root.popupTitlePx()
+                        font.weight: Font.Bold
                     }
 
-                    PlasmaComponents3.Label {
-                        visible: root.connectionUpdatedText(modelData.checkedAt) !== ""
-                        text: root.trf("Updated %1", root.connectionUpdatedText(modelData.checkedAt))
-                        font.family: root.uiFont
-                        font.pixelSize: root.popupUpdatedPx()
-                        color: Kirigami.Theme.disabledTextColor
+                    NoWheelComboBox {
+                        Layout.preferredWidth: Math.round(260 * root.popupScale)
+                        textRole: "label"
+                        valueRole: "value"
+                        model: root.chartsProviderModel
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        currentIndex: {
+                            var model = root.chartsProviderModel;
+                            for (var i = 0; i < model.length; i++) {
+                                if (model[i].value === root.effectiveChartsSelectedId) return i;
+                            }
+                            return 0;
+                        }
+                        onActivated: root.chartsSelectedId = currentValue
                     }
 
+                    PlasmaComponents3.Button {
+                        text: root.tr("7 days")
+                        checkable: true
+                        checked: root.chartsDays === 7
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        onClicked: root.setChartsDays(7)
+                    }
+                    PlasmaComponents3.Button {
+                        text: root.tr("30 days")
+                        checkable: true
+                        checked: root.chartsDays === 30
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        onClicked: root.setChartsDays(30)
+                    }
                     PlasmaComponents3.ToolButton {
-                        visible: root.providerRefresh
-                        icon.name: "view-refresh"
-                        implicitWidth: Math.round(22 * root.popupScale)
-                        implicitHeight: Math.round(22 * root.popupScale)
-                        onClicked: runner.refreshProvider(modelData.provider)
-                        PlasmaComponents3.ToolTip.text: root.tr("Refresh this provider")
+                        icon.name: "dialog-close"
+                        implicitWidth: Math.round(28 * root.popupScale)
+                        implicitHeight: Math.round(28 * root.popupScale)
+                        onClicked: root.closeCharts()
+                        PlasmaComponents3.ToolTip.text: root.tr("Close")
                         PlasmaComponents3.ToolTip.visible: hovered
                     }
                 }
 
-                Repeater {
-                    model: modelData.windows
 
-                    delegate: QuotaCard {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        title: root.windowTitleFor(modelData.provider, modelData.key, false)
-                        value: root.shownValue(modelData.left)
-                        resetText: root.resetText(modelData, false)
-                        accent: root.colorFor(modelData.left)
-                        fontFamily: root.uiFont
-                        scale: root.popupScale
-                        cardHeight: root.windowCardHeight
-                        padding: root.windowPadding
-                        barHeight: root.windowBarHeight
-                        radius: root.windowCardRadius
-                        valueWeight: root.weightFor(Plasmoid.configuration.windowValueWeight)
-                        titleWeight: root.weightFor(Plasmoid.configuration.windowTitleWeight)
-                        titlePx: root.popupWindowPx()
-                        valuePx: root.popupValuePx()
-                        resetPx: root.popupResetPx()
-                        opacity: root.stale ? 0.65 : 1
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Rectangle {
+                        width: 18
+                        height: 8
+                        radius: 2
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: root.colorFor(100) }
+                            GradientStop { position: 0.5; color: root.colorFor(root.warnBelow) }
+                            GradientStop { position: 1.0; color: root.colorFor(root.lowBelow) }
+                        }
+                    }
+                    PlasmaComponents3.Label {
+                        text: root.tr("burned")
+                        font.family: root.uiFont
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                    Rectangle {
+                        width: 3
+                        height: 3
+                        radius: 1.5
+                        color: Kirigami.Theme.neutralTextColor
+                    }
+                    PlasmaComponents3.Label {
+                        text: root.tr("reset")
+                        font.family: root.uiFont
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                    PlasmaComponents3.Label {
+                        text: "*"
+                        font.family: root.uiFont
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                    PlasmaComponents3.Label {
+                        text: root.tr("partial")
+                        font.family: root.uiFont
+                        font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                        color: Kirigami.Theme.disabledTextColor
                     }
                 }
-            }
-        }
 
-        PlasmaComponents3.Label {
-            Layout.fillWidth: true
-            visible: root.windowEntries.length === 0 && (root.autoRefresh || root.lastError !== "")
-            text: root.lastError || root.tr("no data")
-            font.family: root.uiFont
-            font.pixelSize: Math.round(11 * root.popupScale)
-            color: Kirigami.Theme.negativeTextColor
-            wrapMode: Text.WordWrap
-        }
-
-        PlasmaComponents3.Label {
-            Layout.fillWidth: true
-            visible: root.paused && root.autoRefresh
-            text: root.tr("Auto-check stopped: the provider rejected the key or session. Press Refresh; if that does not help, update the key or sign in again.")
-            font.family: root.uiFont
-            font.pixelSize: Math.round(11 * root.popupScale)
-            color: Kirigami.Theme.neutralTextColor
-            wrapMode: Text.WordWrap
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            visible: root.autoRefresh && root.pausedConnections.length > 0
-
-            Repeater {
-                model: root.pausedConnections
-
-                delegate: PlasmaComponents3.Button {
-                    required property var modelData
+                PlasmaComponents3.Label {
                     Layout.fillWidth: true
-                    text: root.connectionLabel(modelData) + " · "
-                        + (modelData.provider === "openai"
-                            ? root.tr("Sign in again") : root.tr("Open settings"))
-                    font.pixelSize: Math.round(12 * root.popupScale)
-                    enabled: !root.loginBusy
-                    onClicked: {
-                        if (modelData.provider === "openai") {
-                            root.startChatGptLogin();
-                        } else {
-                            root.openSettings();
+                    visible: root.chartsError !== ""
+                    text: root.chartsError
+                    font.family: root.uiFont
+                    font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                    color: Kirigami.Theme.negativeTextColor
+                    wrapMode: Text.WordWrap
+                }
+
+                Flickable {
+                    id: chartsFlick
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: width
+                    contentHeight: chartsContent.implicitHeight
+                    clip: true
+
+                    ColumnLayout {
+                        id: chartsContent
+                        width: chartsFlick.width
+                        spacing: Math.round(10 * root.popupScale)
+
+                        Repeater {
+                            model: root.selectedChartGroups
+
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: providerHeader.implicitHeight + 10
+                                    Layout.preferredHeight: implicitHeight
+                                    radius: 6
+                                    color: modelData.provider === root.chartsFocus
+                                        ? Qt.rgba(0.3, 0.6, 1, 0.14) : "transparent"
+
+                                    RowLayout {
+                                        id: providerHeader
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.margins: 4
+                                        spacing: 6
+
+                                        PlasmaComponents3.Label {
+                                            Layout.fillWidth: true
+                                            text: root.providerName(modelData.provider)
+                                            font.family: root.uiFont
+                                            font.pixelSize: root.popupProviderPx()
+                                            font.weight: Font.DemiBold
+                                        }
+                                        PlasmaComponents3.Label {
+                                            text: modelData.label
+                                            font.family: root.uiFont
+                                            font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                                            color: Kirigami.Theme.disabledTextColor
+                                        }
+                                    }
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 1
+                                    columnSpacing: Math.round(6 * root.popupScale)
+                                    rowSpacing: Math.round(6 * root.popupScale)
+
+                                    Repeater {
+                                        model: modelData.charts
+
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            implicitHeight: cardContent.implicitHeight + 14
+                                            Layout.preferredHeight: implicitHeight
+                                            radius: 8
+                                            color: Qt.rgba(1, 1, 1, 0.04)
+
+                                            ColumnLayout {
+                                                id: cardContent
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                anchors.margins: 7
+                                                spacing: 2
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 4
+
+                                                    PlasmaComponents3.Label {
+                                                        Layout.fillWidth: true
+                                                        text: modelData.title
+                                                        elide: Text.ElideRight
+                                                        font.family: root.uiFont
+                                                        font.pixelSize: root.popupWindowPx()
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                }
+
+                                                TrendChart {
+                                                    Layout.fillWidth: true
+                                                    chart: modelData.data
+                                                    rangeDays: root.chartsDays
+                                                    scale: root.popupScale * 2.0
+                                                    fontFamily: root.uiFont
+                                                    accent: root.colorFor(modelData.left)
+                                                    partialLabel: root.tr("partial")
+                                                    resetLabel: root.tr("resets")
+                                                }
+
+                                                PlasmaComponents3.Label {
+                                                    Layout.fillWidth: true
+                                                    visible: modelData.data && modelData.data.total > 0
+                                                    text: root.trf("Total %1%", modelData.data ? modelData.data.total : 0)
+                                                        + " · "
+                                                        + root.trf("Avg %1%/day", modelData.data ? modelData.data.average : 0)
+                                                        + (modelData.data && modelData.data.since
+                                                            ? " · " + root.trf("since %1", root.shortDate(modelData.data.since))
+                                                            : "")
+                                                    font.family: root.uiFont
+                                                    font.pixelSize: Math.max(14, Math.round(14 * root.popupScale))
+                                                    color: Kirigami.Theme.disabledTextColor
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                PlasmaComponents3.Label {
+                                                    Layout.fillWidth: true
+                                                    visible: !modelData.data || modelData.data.total <= 0
+                                                    text: root.tr("Collecting")
+                                                    font.family: root.uiFont
+                                                    font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                                                    color: Kirigami.Theme.disabledTextColor
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            visible: root.chartGroups.length === 0
+                            text: root.tr("No limits to show")
+                            font.family: root.uiFont
+                            font.pixelSize: Math.max(13, Math.round(13 * root.popupScale))
+                            color: Kirigami.Theme.disabledTextColor
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }
             }
         }
+    }
 
-        PlasmaComponents3.Label {
+    fullRepresentation: RowLayout {
+        spacing: root.windowSectionSpacing
+
+        ColumnLayout {
+            id: mainPane
             Layout.fillWidth: true
-            visible: root.loginBusy
-            text: root.tr("Waiting for browser sign-in...")
-            font.family: root.uiFont
-            font.pixelSize: Math.round(11 * root.popupScale)
-            color: Kirigami.Theme.neutralTextColor
-            wrapMode: Text.WordWrap
-        }
+            Layout.preferredWidth: Math.round(600 * root.popupScale)
+            spacing: root.windowSpacing
 
-        PlasmaComponents3.Label {
-            Layout.fillWidth: true
-            visible: root.loginError !== ""
-            text: root.loginError
-            font.family: root.uiFont
-            font.pixelSize: Math.round(11 * root.popupScale)
-            color: Kirigami.Theme.negativeTextColor
-            wrapMode: Text.WordWrap
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            Item {
+            RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
+
+                Kirigami.Icon {
+                    source: "speedometer-symbolic"
+                    color: root.colorFor(root.panelEntries.length > 0 ? root.panelEntries[0].left : -1)
+                    implicitWidth: Math.round(22 * root.popupScale)
+                    implicitHeight: Math.round(22 * root.popupScale)
+                }
+
+                PlasmaComponents3.Label {
+                    text: root.providerTitle
+                    font.family: root.uiFont
+                    font.pixelSize: root.popupTitlePx()
+                    font.weight: Font.Bold
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                PlasmaComponents3.Button {
+                    text: root.tr("Activity")
+                    icon.name: "view-statistics"
+                    font.pixelSize: Math.round(11 * root.popupScale)
+                    onClicked: root.openCharts("")
+                }
+            }
+
+            Rectangle {
+                visible: !root.autoRefresh
+                Layout.fillWidth: true
+                implicitHeight: autoRefreshBanner.implicitHeight + 16
+                Layout.preferredHeight: implicitHeight
+                radius: 8
+                color: Qt.rgba(1, 1, 0.4, 0.10)
+
+                RowLayout {
+                    id: autoRefreshBanner
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.margins: 8
+                    spacing: 6
+
+                    Kirigami.Icon {
+                        source: "media-playback-pause-symbolic"
+                        color: Kirigami.Theme.neutralTextColor
+                        implicitWidth: Math.round(16 * root.popupScale)
+                        implicitHeight: Math.round(16 * root.popupScale)
+                    }
+
+                    PlasmaComponents3.Label {
+                        Layout.fillWidth: true
+                        text: (root.data && root.data.connections && root.data.connections.length > 0)
+                            ? root.tr("Automatic tracking is off. Showing the last saved data.")
+                            : root.tr("Automatic tracking is off. Press Refresh to load data.")
+                        wrapMode: Text.WordWrap
+                        font.family: root.uiFont
+                        font.pixelSize: Math.round(11 * root.popupScale)
+                        color: Kirigami.Theme.neutralTextColor
+                    }
+                }
+            }
+
+            Repeater {
+                model: root.windowEntries
+
+                delegate: ColumnLayout {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.topMargin: index > 0 ? root.windowSectionSpacing : 0
+                    spacing: 4
+
+                    Rectangle {
+                        visible: index > 0 && root.windowSeparator
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Qt.rgba(1, 1, 1, 0.08)
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            text: root.providerName(modelData.provider) + " · " + modelData.label
+                            elide: Text.ElideRight
+                            font.family: root.uiFont
+                            font.pixelSize: root.popupProviderPx()
+                            font.weight: Font.DemiBold
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+
+                        PlasmaComponents3.Label {
+                            visible: root.connectionUpdatedText(modelData.checkedAt) !== ""
+                            text: root.trf("Updated %1", root.connectionUpdatedText(modelData.checkedAt))
+                            font.family: root.uiFont
+                            font.pixelSize: root.popupUpdatedPx()
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+
+                        PlasmaComponents3.ToolButton {
+                            icon.name: "view-statistics"
+                            implicitWidth: Math.round(22 * root.popupScale)
+                            implicitHeight: Math.round(22 * root.popupScale)
+                            onClicked: root.openCharts(modelData.id)
+                            PlasmaComponents3.ToolTip.text: root.tr("Show activity")
+                            PlasmaComponents3.ToolTip.visible: hovered
+                        }
+
+                        PlasmaComponents3.ToolButton {
+                            visible: root.providerRefresh
+                            icon.name: "view-refresh"
+                            implicitWidth: Math.round(22 * root.popupScale)
+                            implicitHeight: Math.round(22 * root.popupScale)
+                            onClicked: runner.refreshProvider(modelData.provider)
+                            PlasmaComponents3.ToolTip.text: root.tr("Refresh this provider")
+                            PlasmaComponents3.ToolTip.visible: hovered
+                        }
+                    }
+
+                    Repeater {
+                        model: modelData.windows
+
+                        delegate: QuotaCard {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            title: root.windowTitleFor(modelData.provider, modelData.key, false)
+                            value: root.shownValue(modelData.left)
+                            resetText: root.resetText(modelData, false)
+                            accent: root.colorFor(modelData.left)
+                            fontFamily: root.uiFont
+                            scale: root.popupScale
+                            cardHeight: root.windowCardHeight
+                            padding: root.windowPadding
+                            barHeight: root.windowBarHeight
+                            radius: root.windowCardRadius
+                            valueWeight: root.weightFor(Plasmoid.configuration.windowValueWeight)
+                            titleWeight: root.weightFor(Plasmoid.configuration.windowTitleWeight)
+                            titlePx: root.popupWindowPx()
+                            valuePx: root.popupValuePx()
+                            resetPx: root.popupResetPx()
+                            opacity: root.stale ? 0.65 : 1
+                        }
+                    }
+                }
             }
 
             PlasmaComponents3.Label {
-                visible: root.nextTryText() !== ""
-                text: root.nextTryText()
+                Layout.fillWidth: true
+                visible: root.windowEntries.length === 0 && (root.autoRefresh || root.lastError !== "")
+                text: root.lastError || root.tr("no data")
                 font.family: root.uiFont
                 font.pixelSize: Math.round(11 * root.popupScale)
-                color: Kirigami.Theme.disabledTextColor
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
             }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                visible: root.paused && root.autoRefresh
+                text: root.tr("Auto-check stopped: the provider rejected the key or session. Press Refresh; if that does not help, update the key or sign in again.")
+                font.family: root.uiFont
+                font.pixelSize: Math.round(11 * root.popupScale)
+                color: Kirigami.Theme.neutralTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: root.autoRefresh && root.pausedConnections.length > 0
+
+                Repeater {
+                    model: root.pausedConnections
+
+                    delegate: PlasmaComponents3.Button {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: root.connectionLabel(modelData) + " · "
+                            + (modelData.provider === "openai"
+                                ? root.tr("Sign in again") : root.tr("Open settings"))
+                        font.pixelSize: Math.round(12 * root.popupScale)
+                        enabled: !root.loginBusy
+                        onClicked: {
+                            if (modelData.provider === "openai") {
+                                root.startChatGptLogin();
+                            } else {
+                                root.openSettings();
+                            }
+                        }
+                    }
+                }
+            }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                visible: root.loginBusy
+                text: root.tr("Waiting for browser sign-in...")
+                font.family: root.uiFont
+                font.pixelSize: Math.round(11 * root.popupScale)
+                color: Kirigami.Theme.neutralTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                visible: root.loginError !== ""
+                text: root.loginError
+                font.family: root.uiFont
+                font.pixelSize: Math.round(11 * root.popupScale)
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                PlasmaComponents3.Label {
+                    visible: root.nextTryText() !== ""
+                    text: root.nextTryText()
+                    font.family: root.uiFont
+                    font.pixelSize: Math.round(11 * root.popupScale)
+                    color: Kirigami.Theme.disabledTextColor
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                PlasmaComponents3.Button {
+                    Layout.fillWidth: true
+                    text: root.tr("Refresh")
+                    icon.name: "view-refresh"
+                    font.pixelSize: Math.round(13 * root.popupScale)
+                    onClicked: runner.refresh(true)
+                }
+
+                PlasmaComponents3.Button {
+                    Layout.fillWidth: true
+                    text: root.tr("Settings")
+                    icon.name: "configure"
+                    font.pixelSize: Math.round(13 * root.popupScale)
+                    onClicked: root.openSettings()
+                }
+            }
+
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
 
-            PlasmaComponents3.Button {
-                Layout.fillWidth: true
-                text: root.tr("Refresh")
-                icon.name: "view-refresh"
-                font.pixelSize: Math.round(13 * root.popupScale)
-                onClicked: runner.refresh(true)
-            }
 
-            PlasmaComponents3.Button {
-                Layout.fillWidth: true
-                text: root.tr("Settings")
-                icon.name: "configure"
-                font.pixelSize: Math.round(13 * root.popupScale)
-                onClicked: root.openSettings()
-            }
-        }
     }
 }
