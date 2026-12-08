@@ -9,7 +9,7 @@ js="$root/package/contents/ui/translations-ru.js"
 
 for tool in msgfmt python3; do
     if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "Не хватает команды: $tool" >&2
+        echo "Missing command: $tool" >&2
         exit 1
     fi
 done
@@ -17,4 +17,4 @@ done
 mkdir -p "$(dirname -- "$mo")"
 msgfmt --check -o "$mo" "$po"
 python3 "$root/tools/po_to_js.py" "$po" "$js"
-echo "Переводы собраны."
+echo "Translations built."

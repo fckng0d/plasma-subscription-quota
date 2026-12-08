@@ -11,8 +11,8 @@ for command in kpackagetool6 python3 bash curl jq flock; do
     fi
 done
 if [ "${#missing[@]}" -gt 0 ]; then
-    echo "Не хватает команд: ${missing[*]}" >&2
-    echo "Установи их и повтори." >&2
+    echo "Missing commands: ${missing[*]}" >&2
+    echo "Install them and try again." >&2
     exit 1
 fi
 
@@ -23,7 +23,7 @@ else
 fi
 
 echo
-echo "Виджет установлен: org.subscription.quota"
-echo "Добавь его через правый клик по панели -> Добавить виджеты."
-echo "Если виджет не появился, перезапусти plasmashell:"
+echo "Widget installed: org.subscription.quota"
+echo "Add it from the panel context menu -> Add Widgets."
+echo "If Plasma does not see it, restart plasmashell:"
 echo "  systemctl --user restart plasma-plasmashell"

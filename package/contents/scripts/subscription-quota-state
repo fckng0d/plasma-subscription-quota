@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Служебное состояние виджета в кэше пользователя."""
+"""Widget state files kept in the user cache."""
 from __future__ import annotations
 
 import json

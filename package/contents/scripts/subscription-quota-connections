@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Управление независимыми подключениями OpenCode Go Quota.
+"""Manage independent OpenCode Go Quota connections.
 
-Хранит подключения в JSON с правами 600. Ключи в вывод не попадают.
+Connections are stored in JSON with mode 600. Keys are never printed.
 """
 from __future__ import annotations
 

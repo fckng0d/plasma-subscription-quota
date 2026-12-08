@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Перезапуск plasmashell, чтобы подхватить изменённый QML.
+# Restart plasmashell so it picks up changed QML.
 set -euo pipefail
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/plasmashell/qmlcache"
 
 if [ "${1:-}" = "--clear-cache" ]; then
     rm -rf "$cache"
-    echo "Кэш QML очищен: $cache"
+    echo "QML cache cleared: $cache"
 fi
 
 systemctl --user restart plasma-plasmashell
-echo "plasmashell перезапущен."
+echo "plasmashell restarted."

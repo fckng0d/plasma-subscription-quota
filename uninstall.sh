@@ -6,8 +6,8 @@ kpackagetool6 --type Plasma/Applet --remove org.subscription.quota
 if [ "${1:-}" = "--purge" ]; then
     rm -rf "$HOME/.config/subscription-quota"
     rm -rf "$HOME/.cache/subscription-quota"
-    echo "Подключения и кэш удалены."
+    echo "Connections and cache removed."
 else
-    echo "Подключения и кэш оставлены."
-    echo "Для удаления данных: ./uninstall.sh --purge"
+    echo "Connections and cache kept."
+    echo "To remove them too: ./uninstall.sh --purge"
 fi

@@ -1,25 +1,25 @@
 #!/bin/bash
-# Остаток лимитов подписки OpenCode Go.
+# Remaining limits for an OpenCode Go subscription.
 #
-# Ключ берётся из независимого JSON-хранилища подключений
-# (~/.config/subscription-quota/connections.json). OpenCode не нужен.
-# Кэш лежит в ~/.cache/subscription-quota.
+# The key is read from the separate JSON connection store
+# (~/.config/subscription-quota/connections.json). OpenCode itself is not needed.
+# The cache lives in ~/.cache/subscription-quota.
 #
-# Защита от лишних запросов:
-#   - результат кэшируется, повторный запрос не раньше minInterval;
-#   - при ошибках включается пауза 10-60 минут (экспоненциально);
-#   - HTTP 429 уважает Retry-After;
-#   - нет сети по данным NetworkManager - запрос не делается;
-#   - ручное обновление не чаще одного раза в 30 секунд;
-#   - одновременные запуски блокируются flock.
+# Protection against unnecessary requests:
+#   - results are cached, a repeat request waits for minInterval;
+#   - errors trigger a 10-60 minute pause, growing exponentially;
+#   - HTTP 429 honors Retry-After;
+#   - if NetworkManager reports no connectivity, no request is made;
+#   - manual refresh is limited to once every 30 seconds;
+#   - concurrent runs are blocked with flock.
 #
-# Использование:
-#   subscription-quota             показать остаток
-#   subscription-quota --json      вывести JSON
+# Usage:
+#   subscription-quota             show remaining limits
+#   subscription-quota --json      print JSON
 #   subscription-quota --json --if-stale=120
-#                                 взять кэш, если он моложе 120 секунд
+#                                 use the cache if it is younger than 120 seconds
 #   subscription-quota --json --force
-#                                 обновить, игнорируя паузу после ошибки
+#                                 refresh and ignore the pause after an error
 set -u
 
 CONNECTIONS="${SUBSCRIPTION_QUOTA_CONNECTIONS:-$HOME/.config/subscription-quota/connections.json}"
@@ -40,7 +40,7 @@ for arg in "$@"; do
 done
 
 if [ ! -f "$CONNECTIONS" ]; then
-    echo "нет файла подключений: $CONNECTIONS" >&2
+    echo "connection store not found: $CONNECTIONS" >&2
     exit 2
 fi
 
@@ -53,7 +53,7 @@ connection=$(jq -c --arg id "$connection_id" '
 ' "$CONNECTIONS" 2>/dev/null)
 
 if [ -z "$connection" ] || [ "$connection" = "null" ]; then
-    echo "подключение не найдено: ${connection_id:-первое включённое}" >&2
+    echo "connection not found: ${connection_id:-first enabled}" >&2
     exit 2
 fi
 
@@ -75,24 +75,24 @@ human() {
     w=$(jq -r '.windows.weekly.left // "?"' <<<"$j" 2>/dev/null)
     m=$(jq -r '.windows.monthly.left // "?"' <<<"$j" 2>/dev/null)
     if [ "$ok" = "true" ]; then
-        printf 'OpenCode Go  5ч %s%%  ·  неделя %s%%  ·  месяц %s%%\n' "$r" "$w" "$m"
-        printf '  сброс: 5ч %s, неделя %s, месяц %s\n' \
+        printf 'OpenCode Go  5h %s%%  ·  week %s%%  ·  month %s%%\n' "$r" "$w" "$m"
+        printf '  reset: 5h %s, week %s, month %s\n' \
             "$(fmt_reset "$(jq -r '.windows.rolling.resets_at // ""' <<<"$j")")" \
             "$(fmt_reset "$(jq -r '.windows.weekly.resets_at // ""' <<<"$j")")" \
             "$(fmt_reset "$(jq -r '.windows.monthly.resets_at // ""' <<<"$j")")"
         return 0
     fi
-    printf 'OpenCode Go: ошибка: %s\n' "$(jq -r '.error // "нет данных"' <<<"$j" 2>/dev/null)"
+    printf 'OpenCode Go: error: %s\n' "$(jq -r '.error // "no data"' <<<"$j" 2>/dev/null)"
     if [ "$(jq -r '.paused // false' <<<"$j" 2>/dev/null)" = "true" ]; then
-        printf '  автопроверка остановлена, нажми «Обновить» для повтора\n'
+        printf '  auto-check stopped, press Refresh to retry\n'
     fi
     if [ "$r" != "?" ]; then
-        printf '  последние данные: 5ч %s%%, неделя %s%%, месяц %s%%\n' "$r" "$w" "$m"
+        printf '  last data: 5h %s%%, week %s%%, month %s%%\n' "$r" "$w" "$m"
     fi
     local next
     next=$(jq -r '.next_try_at // 0' <<<"$j" 2>/dev/null)
     if [ "$next" -gt "$(date +%s)" ]; then
-        printf '  повтор через %s мин\n' "$(( (next - $(date +%s) + 59) / 60 ))"
+        printf '  retry in %s min\n' "$(( (next - $(date +%s) + 59) / 60 ))"
     fi
     return 1
 }
@@ -106,15 +106,15 @@ output_json() {
 }
 
 emit_cache() {
-    local j='{"ok":false,"error":"нет данных"}'
+    local j='{"ok":false,"error":"no data"}'
     if [ -f "$CACHE" ]; then
-        j=$(cat "$CACHE" 2>/dev/null) || j='{"ok":false,"error":"нет данных"}'
+        j=$(cat "$CACHE" 2>/dev/null) || j='{"ok":false,"error":"no data"}'
     fi
     output_json "$j"
     [ "$(jq -r '.ok // false' <<<"$j" 2>/dev/null)" = "true" ]
 }
 
-# Один запрос за раз, даже если виджетов несколько.
+# One request at a time, even when several widgets ask.
 exec 9>"$LOCK"
 if ! flock -n 9; then
     emit_cache
@@ -140,7 +140,7 @@ if [ -f "$CACHE" ]; then
     prev_paused=$(jq -r '.paused // false' "$CACHE" 2>/dev/null || echo false)
 fi
 
-# Свежий успешный кэш.
+# Fresh successful cache.
 if [ "$force" -eq 0 ] && [ -f "$CACHE" ] && [ "$prev_ok" = "true" ] && [ "$max_age" -gt 0 ]; then
     age=$(( now - $(stat -c %Y "$CACHE") ))
     if [ "$age" -ge 0 ] && [ "$age" -lt "$max_age" ]; then
@@ -149,19 +149,19 @@ if [ "$force" -eq 0 ] && [ -f "$CACHE" ] && [ "$prev_ok" = "true" ] && [ "$max_a
     fi
 fi
 
-# Пауза после ошибки.
+# Pause after an error.
 if [ "$force" -eq 0 ] && [ "$now" -lt "$next_try" ] && [ -f "$CACHE" ]; then
     emit_cache
     exit $?
 fi
 
-# Автопроверка остановлена после сетевой ошибки или неудачного входа.
+# Auto-check stopped after a network error or a failed sign-in.
 if [ "$force" -eq 0 ] && [ "$prev_paused" = "true" ] && [ -f "$CACHE" ]; then
     emit_cache
     exit $?
 fi
 
-# Ручное обновление не чаще раза в 30 секунд.
+# Manual refresh at most once every 30 seconds.
 if [ "$force" -eq 1 ] && [ $(( now - last_attempt )) -lt 30 ] && [ -f "$CACHE" ]; then
     emit_cache
     exit $?
@@ -231,11 +231,11 @@ write_failure() {
     output_json "$out"
 }
 
-# Если NetworkManager точно говорит, что сети нет, не тратим запрос.
+# If NetworkManager reports no connectivity, skip the request.
 if command -v nmcli >/dev/null 2>&1; then
     connectivity=$(timeout 2 nmcli -t -f CONNECTIVITY general 2>/dev/null || echo unknown)
     if [ "$connectivity" = "none" ]; then
-        write_failure "нет сети" 1800 true "no_network"
+        write_failure "no network" 1800 true "no_network"
         exit 1
     fi
 fi
@@ -248,7 +248,7 @@ if [ "$provider" = "opencode-go" ]; then
     URL="https://opencode.ai/zen/go/v1/usage"
     auth_value=$(jq -r '.key // ""' <<<"$connection")
     if [ -z "$auth_value" ]; then
-        write_failure "в подключении $connection_id нет ключа" 3600 true "missing_key" "$connection_id"
+        write_failure "connection $connection_id has no key" 3600 true "missing_key" "$connection_id"
         exit 1
     fi
 elif [ "$provider" = "openai" ]; then
@@ -259,7 +259,7 @@ elif [ "$provider" = "openai" ]; then
     account=$(jq -r '.account // ""' <<<"$connection")
 
     if [ -z "$access" ] && [ -z "$refresh" ]; then
-        write_failure "ChatGPT не подключён: нужен вход через браузер" 3600 true "missing_credentials"
+        write_failure "ChatGPT is not connected: browser sign-in required" 3600 true "missing_credentials"
         exit 1
     fi
 
@@ -291,12 +291,12 @@ elif [ "$provider" = "openai" ]; then
     fi
 
     if [ -z "$access" ]; then
-        write_failure "не удалось обновить вход ChatGPT, войди заново" 3600 true "auth_refresh_failed"
+        write_failure "could not refresh the ChatGPT session, sign in again" 3600 true "auth_refresh_failed"
         exit 1
     fi
     auth_value="$access"
 else
-    write_failure "провайдер $provider не поддержан" 3600 true "unsupported_provider" "$provider"
+    write_failure "provider $provider is not supported" 3600 true "unsupported_provider" "$provider"
     exit 1
 fi
 
@@ -361,10 +361,10 @@ if [ -z "$out" ]; then
     error_code=""
     error_param=""
     case "$code" in
-        200) msg="некорректный ответ (HTTP 200)"; error_code="invalid_response" ;;
-        429) msg="слишком много запросов (HTTP 429)"; error_code="rate_limit" ;;
-        401|403) msg="ключ не принят (HTTP $code)"; error_code="auth_rejected"; error_param="$code" ;;
-        000) msg="нет связи с провайдером"; error_code="no_connection" ;;
+        200) msg="invalid response (HTTP 200)"; error_code="invalid_response" ;;
+        429) msg="too many requests (HTTP 429)"; error_code="rate_limit" ;;
+        401|403) msg="key rejected (HTTP $code)"; error_code="auth_rejected"; error_param="$code" ;;
+        000) msg="no connection to the provider"; error_code="no_connection" ;;
         *) msg="HTTP $code"; error_code="http_error"; error_param="$code" ;;
     esac
     delay=$(delay_for_failure "$code" "$retry_after" $(( prev_fails + 1 )))

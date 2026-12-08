@@ -177,12 +177,12 @@ KCM.SimpleKCM {
         if (value.indexOf("label and key are required") !== -1) return page.tr("Name and key are required");
         if (value.indexOf("unsupported provider") !== -1) return page.tr("Unsupported provider");
         if (value.indexOf("connection not found") !== -1) return page.tr("Connection not found");
-        if (value.indexOf("время ожидания входа истекло") !== -1) return page.tr("Sign-in timed out");
-        if (value.indexOf("вход отменён") !== -1) return page.tr("Sign-in cancelled");
-        if (value.indexOf("не удалось обменять код на токены") !== -1) return page.tr("Could not exchange the sign-in code");
-        if (value.indexOf("сервер не вернул access/refresh token") !== -1) return page.tr("The server did not return tokens");
-        if (value.indexOf("заняты") !== -1) return page.tr("Sign-in ports are busy");
-        if (value.indexOf("Не удалось открыть браузер") !== -1) return page.tr("Could not open the browser");
+        if (value.indexOf("sign-in timed out") !== -1) return page.tr("Sign-in timed out");
+        if (value.indexOf("sign-in cancelled") !== -1) return page.tr("Sign-in cancelled");
+        if (value.indexOf("could not exchange the code for tokens") !== -1) return page.tr("Could not exchange the sign-in code");
+        if (value.indexOf("server did not return access/refresh tokens") !== -1) return page.tr("The server did not return tokens");
+        if (value.indexOf("are busy") !== -1) return page.tr("Sign-in ports are busy");
+        if (value.indexOf("Could not open the browser") !== -1) return page.tr("Could not open the browser");
         return page.tr("Operation failed");
     }
 
