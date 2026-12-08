@@ -128,6 +128,30 @@ Callback слушает `http://localhost:1455` или `http://localhost:1457`.
 Собранные файлы лежат в репозитории, поэтому для обычной установки gettext
 не нужен.
 
+## История
+
+Кнопка «Активность» открывает отдельное окно с графиками для всех лимитов
+всех провайдеров, сгруппированными по провайдерам, с диапазоном 7 или 30 дней.
+Размеры текста в окне берутся из настроек окна. Провайдер выбирается из
+выпадающего списка, показывается один за раз. На каждом графике есть даты,
+столбцы сожжённых процентов, метки сбросов и пометка неполных данных.
+
+История хранится локально:
+
+```text
+~/.cache/subscription-quota/history/
+```
+
+Замеры пишутся во время обычных обновлений. График показывает, сколько
+процентов лимита сожжено за день. Скользящее окно может дать больше 100% в
+день, если сбрасывалось несколько раз. Endpoint'ы провайдеров отдают только
+проценты, поэтому числа токенов и стоимость API недоступны.
+
+API провайдеров не отдают историю, поэтому график начинается с первого замера
+и заполнить его задним числом нельзя. Если автообновление выключено, новые
+точки появляются только по кнопке «Обновить». Длинные пропуски не размазываются
+по дням: неизвестный расход не выдумывается, а дни помечаются как неполные.
+
 ## Обновление
 
 ```bash
@@ -173,6 +197,12 @@ qmllint package/contents/ui/*.qml
 ./install.sh
 ```
 
+После добавления новых подписей извлеки их в шаблон перевода:
+
+```bash
+./update-translations.sh
+```
+
 Пересборка переводов после изменения `po/ru.po`:
 
 ```bash
@@ -191,7 +221,9 @@ package/
     locale/
       ru/LC_MESSAGES/plasma_applet_org.subscription.quota.mo
     scripts/
+      history_store.py
       subscription-quota
+      subscription-quota-history
       subscription-quota-multi
       subscription-quota-connections
       subscription-quota-chatgpt-login
@@ -199,6 +231,7 @@ package/
     ui/
       main.qml
       configGeneral.qml
+      TrendChart.qml
       PanelEntry.qml
       PanelMetric.qml
       PanelBar.qml
@@ -207,13 +240,17 @@ package/
       NoWheelComboBox.qml
       translations-ru.js
 po/
+  template.pot
   ru.po
 tools/
+  build_plasmoid.py
   po_to_js.py
+build-plasmoid.sh
 build-translations.sh
 dev-reload.sh
 install.sh
 uninstall.sh
+update-translations.sh
 ```
 
 ## Ограничения

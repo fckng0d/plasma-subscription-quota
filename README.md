@@ -21,6 +21,7 @@ automatic or manual refresh.
 - Automatic refresh with per-provider intervals, or manual-only mode.
 - Optional low-quota and reset notifications, configured per provider.
 - Optional per-provider refresh button in the popup.
+- Daily consumption chart for each limit, with 7- and 30-day ranges.
 - Interface language: automatic from the system locale, Russian or English.
 - Connections are stored separately from the widget settings.
 
@@ -127,6 +128,30 @@ and the JS table used by the manual language switch:
 
 The generated files are committed, so a normal install does not need gettext.
 
+## History
+
+The Activity button in the popup opens a separate window with charts for every
+limit of every provider, grouped by provider, with 7- and 30-day ranges. The
+window uses the same text scale settings as the popup. Pick a provider from the
+dropdown to show one provider at a time. Each chart has date labels, burned
+percentage bars, reset markers and a partial marker for missing data.
+
+History is stored locally in:
+
+```text
+~/.cache/subscription-quota/history/
+```
+
+Samples are recorded during normal refreshes. The chart shows percentage points
+burned per day. A rolling window can exceed 100% per day when it resets several
+times. The provider endpoints expose quota percentages only, so token counts and
+API cost are not available.
+
+The provider APIs do not expose historical usage, so the chart starts from the
+first recorded sample and cannot be backfilled. With auto-refresh off, new points
+appear only when you press Refresh. Long gaps are not spread across days: the
+missing burn is not guessed, and affected days are marked as partial.
+
 ## Update
 
 ```bash
@@ -172,7 +197,13 @@ Install the current checkout:
 ./install.sh
 ```
 
-Rebuild translations after changing `po/ru.po`:
+After adding new UI strings, extract them into the translation template:
+
+```bash
+./update-translations.sh
+```
+
+Rebuild translations after editing `po/ru.po`:
 
 ```bash
 ./build-translations.sh
@@ -190,7 +221,9 @@ package/
     locale/
       ru/LC_MESSAGES/plasma_applet_org.subscription.quota.mo
     scripts/
+      history_store.py
       subscription-quota
+      subscription-quota-history
       subscription-quota-multi
       subscription-quota-connections
       subscription-quota-chatgpt-login
@@ -198,6 +231,7 @@ package/
     ui/
       main.qml
       configGeneral.qml
+      TrendChart.qml
       PanelEntry.qml
       PanelMetric.qml
       PanelBar.qml
@@ -206,13 +240,17 @@ package/
       NoWheelComboBox.qml
       translations-ru.js
 po/
+  template.pot
   ru.po
 tools/
+  build_plasmoid.py
   po_to_js.py
+build-plasmoid.sh
 build-translations.sh
 dev-reload.sh
 install.sh
 uninstall.sh
+update-translations.sh
 ```
 
 ## Limitations
