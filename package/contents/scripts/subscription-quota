@@ -200,11 +200,13 @@ delay_for_failure() {
 }
 
 write_failure() {
-    local error="$1" delay="$2" paused="${3:-false}" fails
+    local error="$1" delay="$2" paused="${3:-false}" error_code="${4:-unknown}" error_param="${5:-}" fails
     fails=$(( prev_fails + 1 ))
     local out
     out=$(jq -cn \
         --arg err "$error" \
+        --arg error_code "$error_code" \
+        --arg error_param "$error_param" \
         --argjson fails "$fails" \
         --argjson next "$(( now + delay ))" \
         --argjson now "$now" \
@@ -214,6 +216,8 @@ write_failure() {
         '{
             ok: false,
             error: $err,
+            error_code: $error_code,
+            error_param: $error_param,
             fail_count: $fails,
             next_try_at: $next,
             last_attempt_at: $now,
@@ -231,7 +235,7 @@ write_failure() {
 if command -v nmcli >/dev/null 2>&1; then
     connectivity=$(timeout 2 nmcli -t -f CONNECTIVITY general 2>/dev/null || echo unknown)
     if [ "$connectivity" = "none" ]; then
-        write_failure "нет сети" 1800 true
+        write_failure "нет сети" 1800 true "no_network"
         exit 1
     fi
 fi
@@ -244,7 +248,7 @@ if [ "$provider" = "opencode-go" ]; then
     URL="https://opencode.ai/zen/go/v1/usage"
     auth_value=$(jq -r '.key // ""' <<<"$connection")
     if [ -z "$auth_value" ]; then
-        write_failure "в подключении $connection_id нет ключа" 3600 true
+        write_failure "в подключении $connection_id нет ключа" 3600 true "missing_key" "$connection_id"
         exit 1
     fi
 elif [ "$provider" = "openai" ]; then
@@ -255,7 +259,7 @@ elif [ "$provider" = "openai" ]; then
     account=$(jq -r '.account // ""' <<<"$connection")
 
     if [ -z "$access" ] && [ -z "$refresh" ]; then
-        write_failure "ChatGPT не подключён: нужен вход через браузер" 3600 true
+        write_failure "ChatGPT не подключён: нужен вход через браузер" 3600 true "missing_credentials"
         exit 1
     fi
 
@@ -287,12 +291,12 @@ elif [ "$provider" = "openai" ]; then
     fi
 
     if [ -z "$access" ]; then
-        write_failure "не удалось обновить вход ChatGPT, войди заново" 3600 true
+        write_failure "не удалось обновить вход ChatGPT, войди заново" 3600 true "auth_refresh_failed"
         exit 1
     fi
     auth_value="$access"
 else
-    write_failure "провайдер $provider не поддержан" 3600 true
+    write_failure "провайдер $provider не поддержан" 3600 true "unsupported_provider" "$provider"
     exit 1
 fi
 
@@ -354,19 +358,21 @@ fi
 rm -f "$resp" "$headers"
 
 if [ -z "$out" ]; then
+    error_code=""
+    error_param=""
     case "$code" in
-        200) msg="некорректный ответ (HTTP 200)" ;;
-        429) msg="слишком много запросов (HTTP 429)" ;;
-        401|403) msg="ключ не принят (HTTP $code)" ;;
-        000) msg="нет связи с провайдером" ;;
-        *) msg="HTTP $code" ;;
+        200) msg="некорректный ответ (HTTP 200)"; error_code="invalid_response" ;;
+        429) msg="слишком много запросов (HTTP 429)"; error_code="rate_limit" ;;
+        401|403) msg="ключ не принят (HTTP $code)"; error_code="auth_rejected"; error_param="$code" ;;
+        000) msg="нет связи с провайдером"; error_code="no_connection" ;;
+        *) msg="HTTP $code"; error_code="http_error"; error_param="$code" ;;
     esac
     delay=$(delay_for_failure "$code" "$retry_after" $(( prev_fails + 1 )))
     paused=false
     if [ "$code" = "401" ] || [ "$code" = "403" ]; then
         paused=true
     fi
-    write_failure "$msg" "$delay" "$paused"
+    write_failure "$msg" "$delay" "$paused" "$error_code" "$error_param"
     exit 1
 fi
 

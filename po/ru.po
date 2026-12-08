@@ -487,3 +487,75 @@ msgstr "English"
 
 msgid "Auto follows the system language."
 msgstr "Авто следует языку системы."
+
+msgid "No network connection"
+msgstr "Нет подключения к сети"
+
+msgid "The connection has no key"
+msgstr "В подключении нет ключа"
+
+msgid "ChatGPT is not connected. Sign in through the browser."
+msgstr "ChatGPT не подключён. Войди через браузер."
+
+msgid "Could not refresh the ChatGPT session. Sign in again."
+msgstr "Не удалось обновить сессию ChatGPT. Войди заново."
+
+msgid "Key rejected (HTTP %1)"
+msgstr "Ключ не принят (HTTP %1)"
+
+msgid "Too many requests (HTTP 429)"
+msgstr "Слишком много запросов (HTTP 429)"
+
+msgid "Invalid response from the provider"
+msgstr "Некорректный ответ провайдера"
+
+msgid "Provider %1 is not supported"
+msgstr "Провайдер %1 не поддерживается"
+
+msgid "No connection to the provider"
+msgstr "Нет связи с провайдером"
+
+msgid "HTTP error %1"
+msgstr "Ошибка HTTP %1"
+
+msgid "Request timed out"
+msgstr "Истекло время ожидания"
+
+msgid "No enabled connections"
+msgstr "Нет включённых подключений"
+
+msgid "Process exited with code %1"
+msgstr "Процесс завершился с кодом %1"
+
+msgid "Unknown error"
+msgstr "Неизвестная ошибка"
+
+msgid "Unsupported provider"
+msgstr "Провайдер не поддерживается"
+
+msgid "Connection not found"
+msgstr "Подключение не найдено"
+
+msgid "Sign-in timed out"
+msgstr "Время входа истекло"
+
+msgid "Sign-in cancelled"
+msgstr "Вход отменён"
+
+msgid "Could not exchange the sign-in code"
+msgstr "Не удалось обменять код входа"
+
+msgid "The server did not return tokens"
+msgstr "Сервер не вернул токены"
+
+msgid "Sign-in ports are busy"
+msgstr "Порты для входа заняты"
+
+msgid "Could not open the browser"
+msgstr "Не удалось открыть браузер"
+
+msgid "Operation failed"
+msgstr "Не удалось выполнить действие"
+
+msgid "Signed in"
+msgstr "Вход выполнен"

@@ -37,6 +37,27 @@ PlasmoidItem {
         return context ? i18nc(context, message, value) : i18n(message, value);
     }
 
+    function scriptErrorText(item) {
+        if (!item) return "";
+        var code = String(item.error_code || "");
+        var param = item.error_param !== undefined && item.error_param !== null
+            ? String(item.error_param) : "";
+        if (code === "no_network") return root.tr("No network connection");
+        if (code === "missing_key") return root.tr("The connection has no key");
+        if (code === "missing_credentials") return root.tr("ChatGPT is not connected. Sign in through the browser.");
+        if (code === "auth_refresh_failed") return root.tr("Could not refresh the ChatGPT session. Sign in again.");
+        if (code === "auth_rejected") return root.trf("Key rejected (HTTP %1)", param);
+        if (code === "rate_limit") return root.tr("Too many requests (HTTP 429)");
+        if (code === "invalid_response") return root.tr("Invalid response from the provider");
+        if (code === "unsupported_provider") return root.trf("Provider %1 is not supported", param);
+        if (code === "no_connection") return root.tr("No connection to the provider");
+        if (code === "http_error") return root.trf("HTTP error %1", param);
+        if (code === "timeout") return root.tr("Request timed out");
+        if (code === "no_connections") return root.tr("No enabled connections");
+        if (code === "process_error") return root.trf("Process exited with code %1", param);
+        return item.error || root.tr("Unknown error");
+    }
+
 
     readonly property string scriptsDir: {
         var url = String(Qt.resolvedUrl("../scripts/"));
@@ -716,7 +737,7 @@ PlasmoidItem {
         try {
             var parsed = JSON.parse(text.trim());
             if (!parsed.ok) {
-                root.lastError = parsed.error || root.tr("could not get data");
+                root.lastError = root.scriptErrorText(parsed);
                 return;
             }
             root.data = parsed;
@@ -731,11 +752,11 @@ PlasmoidItem {
                 }
             }
             if (parsed.errors && parsed.errors.length > 0) {
-                root.lastError = parsed.errors[0].error || root.tr("error");
+                root.lastError = root.scriptErrorText(parsed.errors[0]);
             }
             for (var i = 0; i < (parsed.connections || []).length; i++) {
                 if (parsed.connections[i].error) {
-                    root.lastError = parsed.connections[i].error;
+                    root.lastError = root.scriptErrorText(parsed.connections[i]);
                     break;
                 }
             }

@@ -85,7 +85,7 @@ def main() -> int:
     order = [row.get("id", "") for row in rows]
 
     if not enabled:
-        print(json.dumps({"ok": False, "error": "нет включённых подключений", "connections": []}))
+        print(json.dumps({"ok": False, "error": "нет включённых подключений", "error_code": "no_connections", "connections": []}))
         return 0
 
     def apply_filter(value, fallback):
@@ -146,15 +146,20 @@ def main() -> int:
                     check=False,
                 )
             except subprocess.TimeoutExpired:
-                errors.append({"id": connection_id, "error": "timeout"})
+                errors.append({"id": connection_id, "error": "timeout", "error_code": "timeout"})
                 continue
             try:
                 result = json.loads(completed.stdout)
             except json.JSONDecodeError:
-                errors.append({"id": connection_id, "error": "invalid output"})
+                errors.append({"id": connection_id, "error": "invalid output", "error_code": "invalid_response"})
                 continue
             if completed.returncode != 0 and result.get("ok") is not False:
-                errors.append({"id": connection_id, "error": "exit " + str(completed.returncode)})
+                errors.append({
+                    "id": connection_id,
+                    "error": "exit " + str(completed.returncode),
+                    "error_code": "process_error",
+                    "error_param": str(completed.returncode),
+                })
         result.setdefault("id", connection_id)
         result.setdefault("provider", provider)
         result.setdefault("label", row.get("label", connection_id))

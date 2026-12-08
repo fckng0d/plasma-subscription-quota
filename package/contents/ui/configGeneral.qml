@@ -172,6 +172,20 @@ KCM.SimpleKCM {
         return "'" + String(value).replace(/'/g, "'\\''") + "'";
     }
 
+    function scriptStatusText(text) {
+        var value = String(text || "");
+        if (value.indexOf("label and key are required") !== -1) return page.tr("Name and key are required");
+        if (value.indexOf("unsupported provider") !== -1) return page.tr("Unsupported provider");
+        if (value.indexOf("connection not found") !== -1) return page.tr("Connection not found");
+        if (value.indexOf("время ожидания входа истекло") !== -1) return page.tr("Sign-in timed out");
+        if (value.indexOf("вход отменён") !== -1) return page.tr("Sign-in cancelled");
+        if (value.indexOf("не удалось обменять код на токены") !== -1) return page.tr("Could not exchange the sign-in code");
+        if (value.indexOf("сервер не вернул access/refresh token") !== -1) return page.tr("The server did not return tokens");
+        if (value.indexOf("заняты") !== -1) return page.tr("Sign-in ports are busy");
+        if (value.indexOf("Не удалось открыть браузер") !== -1) return page.tr("Could not open the browser");
+        return page.tr("Operation failed");
+    }
+
     function copyObject(source) {
         return JSON.parse(JSON.stringify(source));
     }
@@ -505,10 +519,13 @@ KCM.SimpleKCM {
             disconnectSource(source);
             var stdout = data["stdout"] || "";
             var stderr = data["stderr"] || "";
+            var isLogin = source.indexOf("chatgpt-login") !== -1;
             if (source.indexOf(" list") !== -1) {
                 page.parseConnections(stdout);
             } else {
-                page.connectionStatus = stderr !== "" ? stderr : page.tr("Saved");
+                page.connectionStatus = stderr !== ""
+                    ? page.scriptStatusText(stderr)
+                    : (isLogin ? page.tr("Signed in") : page.tr("Saved"));
                 page.reloadConnections();
                 page.notifyWidget();
                 if (source.indexOf(" add ") !== -1) {
