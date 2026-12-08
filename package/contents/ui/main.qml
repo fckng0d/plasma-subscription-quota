@@ -7,8 +7,36 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
 
+import "translations-ru.js" as Translations
+
 PlasmoidItem {
     id: root
+
+    readonly property string uiLanguage: Plasmoid.configuration.uiLanguage || "auto"
+    readonly property string effectiveLanguage: {
+        if (uiLanguage === "ru" || uiLanguage === "en") return uiLanguage;
+        var name = String(Qt.locale().name || "");
+        return name.indexOf("ru") === 0 ? "ru" : "en";
+    }
+
+    function tr(message, context) {
+        if (uiLanguage === "en") return message;
+        if (uiLanguage === "ru") {
+            var key = context ? context + "\u0004" + message : message;
+            return Translations.table[key] || message;
+        }
+        return context ? i18nc(context, message) : i18n(message);
+    }
+
+    function trf(message, value, context) {
+        if (uiLanguage === "en") return message.replace("%1", value);
+        if (uiLanguage === "ru") {
+            var key = context ? context + "\u0004" + message : message;
+            return (Translations.table[key] || message).replace("%1", value);
+        }
+        return context ? i18nc(context, message, value) : i18n(message, value);
+    }
+
 
     readonly property string scriptsDir: {
         var url = String(Qt.resolvedUrl("../scripts/"));
@@ -87,7 +115,6 @@ PlasmoidItem {
     }
 
     readonly property string updatedMode: Plasmoid.configuration.updatedMode || "time"
-    readonly property string relativeUnits: Plasmoid.configuration.relativeUnits || "ru"
     readonly property string resetFormat: Plasmoid.configuration.resetFormat || "short"
     readonly property string updatedFormat: Plasmoid.configuration.updatedFormat || "short"
     readonly property string percentMode: Plasmoid.configuration.percentMode || "left"
@@ -121,7 +148,6 @@ PlasmoidItem {
         return scale / 100;
     }
     readonly property string panelLayout: Plasmoid.configuration.panelLayout || "inline"
-    readonly property string windowLabelLanguage: Plasmoid.configuration.windowLabelLanguage || "ru"
     readonly property string panelMetricLayout: Plasmoid.configuration.panelMetricLayout || "inline"
     readonly property string panelBarScope: Plasmoid.configuration.panelBarScope || "value"
     readonly property string panelLabelPosition: Plasmoid.configuration.panelLabelPosition || "left"
@@ -192,65 +218,7 @@ PlasmoidItem {
         return isNaN(value) ? 1 : Math.max(50, Math.min(150, value)) / 100;
     }
 
-    property var quickFilterModel: [{ label: "Все", value: "all" }]
-    property string filterSignature: ""
-
-    function knownSignature() {
-        var known = data && data.known ? data.known : [];
-        var parts = [];
-        for (var i = 0; i < known.length; i++) {
-            parts.push(known[i].provider + ":" + known[i].id + ":" + known[i].label);
-        }
-        parts.push(root.providerOrderList.join(","));
-        return parts.join("|");
-    }
-
-    function refreshFilterModel() {
-        var signature = knownSignature();
-        if (signature === root.filterSignature) return;
-        root.filterSignature = signature;
-        root.quickFilterModel = root.buildFilterModel();
-    }
-
-    function buildFilterModel() {
-        var model = [{ label: "Все", value: "all" }];
-        var known = data && data.known ? data.known : [];
-        var groups = ({});
-        var order = [];
-        for (var i = 0; i < known.length; i++) {
-            var provider = known[i].provider;
-            if (!groups[provider]) {
-                groups[provider] = [];
-                order.push(provider);
-            }
-            groups[provider].push(known[i]);
-        }
-        order.sort(function (a, b) {
-            return providerRank(a) - providerRank(b);
-        });
-        for (var j = 0; j < order.length; j++) {
-            var providerId = order[j];
-            var rows = groups[providerId];
-            if (rows.length === 1) {
-                model.push({ label: providerName(providerId), value: "provider:" + providerId });
-            } else {
-                model.push({ label: providerName(providerId), value: "provider:" + providerId });
-                for (var k = 0; k < rows.length; k++) {
-                    model.push({ label: "  " + rows[k].label, value: "connection:" + rows[k].id });
-                }
-            }
-        }
-        return model;
-    }
-
-    function filterIndex(value, model) {
-        for (var i = 0; i < model.length; i++) {
-            if (model[i].value === value) return i;
-        }
-        return 0;
-    }
-
-    readonly property string providerTitle: "Лимиты подписок"
+    readonly property string providerTitle: root.tr("Subscription limits")
 
     readonly property var providerOrderList: {
         var raw = String(Plasmoid.configuration.providerOrder || "opencode-go,openai");
@@ -281,7 +249,7 @@ PlasmoidItem {
     function providerName(provider) {
         if (provider === "opencode-go") return "OpenCode";
         if (provider === "openai") return "ChatGPT";
-        return provider || "Подписки";
+        return provider || root.tr("Subscriptions");
     }
 
     function actualWindow(connection, key) {
@@ -374,18 +342,16 @@ PlasmoidItem {
     }
 
     function windowTitle(key) {
-        var en = root.windowLabelLanguage === "en";
-        if (key === "rolling") return en ? "5 hours" : "5 часов";
-        if (key === "weekly") return en ? "Week" : "Неделя";
-        if (key === "monthly") return en ? "Month" : "Месяц";
+        if (key === "rolling") return root.tr("5 hours");
+        if (key === "weekly") return root.tr("Week");
+        if (key === "monthly") return root.tr("Month");
         return key;
     }
 
     function windowShortTitle(key) {
-        var en = root.windowLabelLanguage === "en";
-        if (key === "rolling") return en ? "5h" : "5ч";
-        if (key === "weekly") return en ? "Week" : "Нед";
-        if (key === "monthly") return en ? "Month" : "Мес";
+        if (key === "rolling") return root.tr("5h");
+        if (key === "weekly") return root.tr("Week", "short");
+        if (key === "monthly") return root.tr("Month", "short");
         return key;
     }
 
@@ -576,11 +542,10 @@ PlasmoidItem {
     }
 
     function unitLetter(unit) {
-        var en = root.relativeUnits === "en";
-        if (unit === "d") return en ? "d" : "д";
-        if (unit === "h") return en ? "h" : "ч";
-        if (unit === "m") return en ? "m" : "м";
-        return en ? "s" : "с";
+        if (unit === "d") return root.tr("d");
+        if (unit === "h") return root.tr("h");
+        if (unit === "m") return root.tr("m");
+        return root.tr("s");
     }
 
     function formatDuration(ms, format) {
@@ -664,16 +629,17 @@ PlasmoidItem {
         var parts = [];
         if (root.showResetDate) parts.push(root.resetDate(window));
         if (root.showResetCountdown) {
-            parts.push((forPanel ? "" : (root.relativeUnits === "en" ? "in " : "через ")) + root.countdown(window));
+            var countdown = root.countdown(window);
+            parts.push(forPanel ? countdown : root.trf("in %1", countdown));
         }
         if (parts.length === 0) return "";
-        return forPanel ? parts.join(" · ") : "Сброс " + parts.join(" · ");
+        return forPanel ? parts.join(" · ") : root.trf("Reset %1", parts.join(" · "));
     }
 
     function updatedRelative() {
         if (!root.lastCheckedMs) return "";
         var diff = Math.max(0, root.nowMs - root.lastCheckedMs);
-        return root.formatDuration(diff, root.updatedFormat) + (root.relativeUnits === "en" ? " ago" : " назад");
+        return root.trf("%1 ago", root.formatDuration(diff, root.updatedFormat));
     }
 
     function updatedText() {
@@ -690,8 +656,8 @@ PlasmoidItem {
         if (!value) return "";
         var date = new Date(value);
         if (isNaN(date.getTime())) return "";
-        var relative = root.formatDuration(Math.max(0, root.nowMs - date.getTime()))
-            + (root.relativeUnits === "en" ? " ago" : " назад");
+        var relative = root.trf("%1 ago",
+            root.formatDuration(Math.max(0, root.nowMs - date.getTime())));
         if (root.updatedMode === "relative") return relative;
         var absolute = Qt.formatDateTime(date, "HH:mm");
         if (root.updatedMode === "both") return absolute + " · " + relative;
@@ -707,7 +673,7 @@ PlasmoidItem {
         if (next <= 0) return "";
         var seconds = next - Math.floor(root.nowMs / 1000);
         if (seconds <= 0) return "";
-        return "Повтор через " + Math.ceil(seconds / 60) + " мин";
+        return root.trf("Retry in %1 min", Math.ceil(seconds / 60));
     }
 
     function rebuildEntries() {
@@ -750,11 +716,10 @@ PlasmoidItem {
         try {
             var parsed = JSON.parse(text.trim());
             if (!parsed.ok) {
-                root.lastError = parsed.error || "не удалось получить данные";
+                root.lastError = parsed.error || root.tr("could not get data");
                 return;
             }
             root.data = parsed;
-            root.refreshFilterModel();
             root.panelEntries = root.buildPanelEntries();
             root.windowEntries = root.buildWindowEntries();
             root.lastError = "";
@@ -766,7 +731,7 @@ PlasmoidItem {
                 }
             }
             if (parsed.errors && parsed.errors.length > 0) {
-                root.lastError = parsed.errors[0].error || "ошибка";
+                root.lastError = parsed.errors[0].error || root.tr("error");
             }
             for (var i = 0; i < (parsed.connections || []).length; i++) {
                 if (parsed.connections[i].error) {
@@ -775,7 +740,7 @@ PlasmoidItem {
                 }
             }
         } catch (error) {
-            root.lastError = "не удалось прочитать ответ";
+            root.lastError = root.tr("could not read response");
         }
     }
 
@@ -883,7 +848,6 @@ PlasmoidItem {
         function onValueChanged(key, value) {
             if (key === "connectionLabels" || key === "providerDisplay" || key === "providerOrder") {
                 root.rebuildEntries();
-                root.refreshFilterModel();
             }
             if (key === "panelMode" || key === "panelIds" || key === "windowMode"
                     || key === "windowIds" || key === "refreshHidden"
@@ -897,7 +861,7 @@ PlasmoidItem {
 
     toolTipMainText: root.providerTitle
     toolTipSubText: {
-        if (!root.data) return root.lastError || "нет данных";
+        if (!root.data) return root.lastError || root.tr("no data");
         var lines = [];
         for (var i = 0; i < root.windowEntries.length; i++) {
             var entry = root.windowEntries[i];
@@ -906,15 +870,16 @@ PlasmoidItem {
                 var window = entry.windows[j];
                 lines.push("  " + root.windowTitle(window.key) + ": "
                     + root.shownValue(window.left) + "%"
-                    + (root.resetText(window, true) ? ", сброс " + root.resetText(window, true) : ""));
+                    + (root.resetText(window, true)
+                        ? root.trf(", reset %1", root.resetText(window, true)) : ""));
             }
         }
-        if (root.autoRefresh && root.paused) lines.push("Автопроверка остановлена: провайдер отклонил ключ или сессию.");
-        if (!root.autoRefresh) lines.push("Автоотслеживание выключено.");
-        if (root.lastUpdate) lines.push("Обновлено: " + root.updatedText());
+        if (root.autoRefresh && root.paused) lines.push(root.tr("Auto-check stopped: the provider rejected the key or session."));
+        if (!root.autoRefresh) lines.push(root.tr("Automatic tracking is off."));
+        if (root.lastUpdate) lines.push(root.trf("Updated: %1", root.updatedText()));
         var retry = root.nextTryText();
         if (retry) lines.push(retry);
-        return lines.join("\n") || "нет данных";
+        return lines.join("\n") || root.tr("no data");
     }
 
     compactRepresentation: Rectangle {
@@ -1097,8 +1062,8 @@ PlasmoidItem {
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
                     text: (root.data && root.data.connections && root.data.connections.length > 0)
-                        ? "Автоотслеживание выключено. Показаны последние сохранённые данные."
-                        : "Автоотслеживание выключено. Нажми «Обновить», чтобы загрузить данные."
+                        ? root.tr("Automatic tracking is off. Showing the last saved data.")
+                        : root.tr("Automatic tracking is off. Press Refresh to load data.")
                     wrapMode: Text.WordWrap
                     font.family: root.uiFont
                     font.pixelSize: Math.round(11 * root.popupScale)
@@ -1140,7 +1105,7 @@ PlasmoidItem {
 
                     PlasmaComponents3.Label {
                         visible: root.connectionUpdatedText(modelData.checkedAt) !== ""
-                        text: "Обновлено " + root.connectionUpdatedText(modelData.checkedAt)
+                        text: root.trf("Updated %1", root.connectionUpdatedText(modelData.checkedAt))
                         font.family: root.uiFont
                         font.pixelSize: root.popupUpdatedPx()
                         color: Kirigami.Theme.disabledTextColor
@@ -1177,7 +1142,7 @@ PlasmoidItem {
         PlasmaComponents3.Label {
             Layout.fillWidth: true
             visible: root.windowEntries.length === 0 && (root.autoRefresh || root.lastError !== "")
-            text: root.lastError || "нет данных"
+            text: root.lastError || root.tr("no data")
             font.family: root.uiFont
             font.pixelSize: Math.round(11 * root.popupScale)
             color: Kirigami.Theme.negativeTextColor
@@ -1187,7 +1152,7 @@ PlasmoidItem {
         PlasmaComponents3.Label {
             Layout.fillWidth: true
             visible: root.paused && root.autoRefresh
-            text: "Автопроверка остановлена: провайдер отклонил ключ или сессию. Нажми «Обновить»; если не поможет, обнови ключ или войди заново."
+            text: root.tr("Auto-check stopped: the provider rejected the key or session. Press Refresh; if that does not help, update the key or sign in again.")
             font.family: root.uiFont
             font.pixelSize: Math.round(11 * root.popupScale)
             color: Kirigami.Theme.neutralTextColor
@@ -1217,7 +1182,7 @@ PlasmoidItem {
 
             PlasmaComponents3.Button {
                 Layout.fillWidth: true
-                text: "Обновить"
+                text: root.tr("Refresh")
                 icon.name: "view-refresh"
                 font.pixelSize: Math.round(13 * root.popupScale)
                 onClicked: runner.refresh(true)
@@ -1225,7 +1190,7 @@ PlasmoidItem {
 
             PlasmaComponents3.Button {
                 Layout.fillWidth: true
-                text: "Настройки"
+                text: root.tr("Settings")
                 icon.name: "configure"
                 font.pixelSize: Math.round(13 * root.popupScale)
                 onClicked: root.openSettings()

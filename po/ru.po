@@ -1,0 +1,489 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma-subscription-quota\n"
+"Report-Msgid-Bugs-To: https://github.com/fckng0d/plasma-subscription-quota/issues\n"
+"POT-Creation-Date: 2026-12-09 00:00+0300\n"
+"PO-Revision-Date: 2026-12-09 00:00+0300\n"
+"Last-Translator: dsh\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Subscriptions"
+msgstr "Подписки"
+
+msgid "Subscription limits"
+msgstr "Лимиты подписок"
+
+msgid "5 hours"
+msgstr "5 часов"
+
+msgid "Week"
+msgstr "Неделя"
+
+msgid "Month"
+msgstr "Месяц"
+
+msgctxt "short"
+msgid "Week"
+msgstr "Нед"
+
+msgctxt "short"
+msgid "Month"
+msgstr "Мес"
+
+msgid "5h"
+msgstr "5ч"
+
+msgid "d"
+msgstr "д"
+
+msgid "h"
+msgstr "ч"
+
+msgid "m"
+msgstr "м"
+
+msgid "s"
+msgstr "с"
+
+msgid "in %1"
+msgstr "через %1"
+
+msgid "Reset %1"
+msgstr "Сброс %1"
+
+msgid "%1 ago"
+msgstr "%1 назад"
+
+msgid "Retry in %1 min"
+msgstr "Повтор через %1 мин"
+
+msgid "could not get data"
+msgstr "не удалось получить данные"
+
+msgid "error"
+msgstr "ошибка"
+
+msgid "could not read response"
+msgstr "не удалось прочитать ответ"
+
+msgid "no data"
+msgstr "нет данных"
+
+msgid ", reset %1"
+msgstr ", сброс %1"
+
+msgid "Auto-check stopped: the provider rejected the key or session."
+msgstr "Автопроверка остановлена: провайдер отклонил ключ или сессию."
+
+msgid "Automatic tracking is off."
+msgstr "Автоотслеживание выключено."
+
+msgid "Updated: %1"
+msgstr "Обновлено: %1"
+
+msgid "Automatic tracking is off. Showing the last saved data."
+msgstr "Автоотслеживание выключено. Показаны последние сохранённые данные."
+
+msgid "Automatic tracking is off. Press Refresh to load data."
+msgstr "Автоотслеживание выключено. Нажми «Обновить», чтобы загрузить данные."
+
+msgid "Updated %1"
+msgstr "Обновлено %1"
+
+msgid "Auto-check stopped: the provider rejected the key or session. Press Refresh; if that does not help, update the key or sign in again."
+msgstr "Автопроверка остановлена: провайдер отклонил ключ или сессию. Нажми «Обновить»; если не поможет, обнови ключ или войди заново."
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Full (d h m s)"
+msgstr "Полный (д ч м с)"
+
+msgid "No seconds (d h m)"
+msgstr "Без секунд (д ч м)"
+
+msgid "Days and hours (d h)"
+msgstr "Дни и часы (д ч)"
+
+msgid "Hours and minutes (h m)"
+msgstr "Часы и минуты (ч м)"
+
+msgid "Two largest units"
+msgstr "Две крупные единицы"
+
+msgid "Largest unit only"
+msgstr "Только крупная единица"
+
+msgid "Short (1.5d)"
+msgstr "Кратко (1.5д)"
+
+msgid "Hours:minutes:seconds"
+msgstr "Часы:минуты:секунды"
+
+msgid "Hours:minutes"
+msgstr "Часы:минуты"
+
+msgid "Total minutes"
+msgstr "Всего минут"
+
+msgid "Total hours"
+msgstr "Всего часов"
+
+msgid "Thin"
+msgstr "Тонкий"
+
+msgid "Medium"
+msgstr "Средний"
+
+msgid "DemiBold"
+msgstr "Полужирный"
+
+msgid "Bold"
+msgstr "Жирный"
+
+msgid "Black"
+msgstr "Очень жирный"
+
+msgid "Saving interval..."
+msgstr "Сохраняю интервал..."
+
+msgid "No connections"
+msgstr "Нет подключений"
+
+msgid "Could not read the connection list"
+msgstr "Не удалось прочитать список подключений"
+
+msgid "Saved"
+msgstr "Сохранено"
+
+msgid "Apply saves display, appearance and refresh mode. Connections, their labels and polling intervals are saved immediately."
+msgstr "Кнопка «Применить» сохраняет отображение, оформление и режим обновления. Подключения, их подписи и интервалы опроса сохраняются сразу."
+
+msgid "Connections"
+msgstr "Подключения"
+
+msgid "Choose where to show each connection. The display name is applied with Apply."
+msgstr "Отметьте, где показывать подключение. Название подписи применяется кнопкой «Применить»."
+
+msgid "Display name"
+msgstr "Название подписи"
+
+msgid "Panel"
+msgstr "Панель"
+
+msgid "Popup"
+msgstr "Окно"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Removing..."
+msgstr "Удаляю..."
+
+msgid "Add connection"
+msgstr "Добавить подключение"
+
+msgid "OpenCode · key"
+msgstr "OpenCode · ключ"
+
+msgid "ChatGPT · browser sign-in"
+msgstr "ChatGPT · вход через браузер"
+
+msgid "Waiting for browser sign-in..."
+msgstr "Ожидаю вход в браузере..."
+
+msgid "Reload list"
+msgstr "Обновить список"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "For example, OpenCode Console"
+msgstr "Например, OpenCode Console"
+
+msgid "OpenCode key"
+msgstr "Ключ OpenCode"
+
+msgid "Add OpenCode"
+msgstr "Добавить OpenCode"
+
+msgid "Name and key are required"
+msgstr "Нужны название и ключ"
+
+msgid "Saving..."
+msgstr "Сохраняю..."
+
+msgid "OpenCode needs an oc_sk_... key from OpenCode Console. ChatGPT signs in through the browser."
+msgstr "OpenCode нужен ключ oc_sk_... из OpenCode Console. ChatGPT входит через браузер."
+
+msgid "Refresh data automatically"
+msgstr "Автоматически обновлять данные"
+
+msgid "Data will not refresh by itself. The Refresh button in the popup still works and the popup shows a notice."
+msgstr "Данные не будут обновляться сами. Кнопка «Обновить» в окне продолжит работать, а в окне появится пометка."
+
+msgid "Refresh hidden subscriptions in the background"
+msgstr "Обновлять скрытые подписки в фоне"
+
+msgid "Providers"
+msgstr "Провайдеры"
+
+msgid "Display order"
+msgstr "Порядок отображения"
+
+msgid "OpenCode, then ChatGPT"
+msgstr "OpenCode, затем ChatGPT"
+
+msgid "ChatGPT, then OpenCode"
+msgstr "ChatGPT, затем OpenCode"
+
+msgid "Per provider: how often to poll, what to show in the panel and which limits to show in the popup. The interval is saved immediately."
+msgstr "Для каждого провайдера: как часто опрашивать, что показывать в панели и какие окна показывать в окне. Интервал сохраняется сразу."
+
+msgid "Go subscription"
+msgstr "Подписка Go"
+
+msgid "Poll, minutes"
+msgstr "Опрос, минут"
+
+msgid "Panel limits"
+msgstr "Окна в панели"
+
+msgid "Panel title"
+msgstr "Заголовок в панели"
+
+msgid "Provider default"
+msgstr "Как у провайдера"
+
+msgid "Panel elements"
+msgstr "Элементы панели"
+
+msgid "Label"
+msgstr "Подпись"
+
+msgid "Bar"
+msgstr "Полоска"
+
+msgid "Reset"
+msgstr "Сброс"
+
+msgid "In popup"
+msgstr "В окне"
+
+msgid "Values"
+msgstr "Значения"
+
+msgid "Show"
+msgstr "Показывать"
+
+msgid "Remaining"
+msgstr "Остаток"
+
+msgid "Used"
+msgstr "Использовано"
+
+msgid "Show limits in the panel"
+msgstr "Показывать лимиты в панели"
+
+msgid "When off, the panel shows only the icon. Clicking still opens the popup."
+msgstr "Если выключено, в панели остаётся только значок. Окно по клику работает как обычно."
+
+msgid "Limit layout"
+msgstr "Раскладка лимитов"
+
+msgid "Value above bar"
+msgstr "Значение над шкалой"
+
+msgid "Value and bar inline"
+msgstr "Значение и шкала в строку"
+
+msgid "Value, bar on the right"
+msgstr "Значение, шкала справа"
+
+msgid "Bar, value on the right"
+msgstr "Шкала, значение справа"
+
+msgid "Value only"
+msgstr "Только значение"
+
+msgid "Bar width"
+msgstr "Ширина шкалы"
+
+msgid "Fit value width"
+msgstr "По ширине значения"
+
+msgid "Fit block width"
+msgstr "По ширине блока"
+
+msgid "Provider label"
+msgstr "Подпись провайдера"
+
+msgid "Above"
+msgstr "Сверху"
+
+msgid "Left"
+msgstr "Слева"
+
+msgid "Right"
+msgstr "Справа"
+
+msgid "Hidden"
+msgstr "Скрыть"
+
+msgid "Label alignment"
+msgstr "Выравнивание подписи"
+
+msgid "Center"
+msgstr "По центру"
+
+msgid "Limit name"
+msgstr "Название лимита"
+
+msgid "Below"
+msgstr "Снизу"
+
+msgid "Name alignment"
+msgstr "Выравнивание названия"
+
+msgid "Panel limit labels"
+msgstr "Подписи лимитов в панели"
+
+msgid "An empty field means the provider name. Labels apply to the panel only."
+msgstr "Пустое поле означает имя провайдера. Подписи относятся только к панели."
+
+msgid "Label font, %"
+msgstr "Шрифт подписи, %"
+
+msgid "Limit name font, %"
+msgstr "Шрифт названия лимита, %"
+
+msgid "Limit font, %"
+msgstr "Шрифт лимита, %"
+
+msgid "Reset font, %"
+msgstr "Шрифт сброса, %"
+
+msgid "Scale, %"
+msgstr "Масштаб, %"
+
+msgid "Padding, px"
+msgstr "Отступ, px"
+
+msgid "Bar, px"
+msgstr "Полоска, px"
+
+msgid "Value weight"
+msgstr "Толщина процента"
+
+msgid "Label weight"
+msgstr "Толщина подписи"
+
+msgid "Background, %"
+msgstr "Фон, %"
+
+msgid "Color brightness, %"
+msgstr "Яркость цветов, %"
+
+msgid "Monochrome"
+msgstr "Монохром"
+
+msgid "Text scale, %"
+msgstr "Масштаб текста, %"
+
+msgid "Title font, %"
+msgstr "Шрифт заголовка, %"
+
+msgid "Provider font, %"
+msgstr "Шрифт провайдера, %"
+
+msgid "Value font, %"
+msgstr "Шрифт значения, %"
+
+msgid "Updated font, %"
+msgstr "Шрифт обновлено, %"
+
+msgid "Row spacing, px"
+msgstr "Интервал строк, px"
+
+msgid "Between providers, px"
+msgstr "Между провайдерами, px"
+
+msgid "Row height, px"
+msgstr "Высота строки, px"
+
+msgid "Corner radius, px"
+msgstr "Скругление, px"
+
+msgid "Title weight"
+msgstr "Толщина заголовка"
+
+msgid "Line between providers"
+msgstr "Линия между провайдерами"
+
+msgid "Date and time"
+msgstr "Дата и время"
+
+msgid "Time left"
+msgstr "Сколько осталось"
+
+msgid "Reset format"
+msgstr "Формат до сброса"
+
+msgid "Time"
+msgstr "Время"
+
+msgid "Updated time"
+msgstr "Время обновления"
+
+msgid "Time (16:10)"
+msgstr "Время (16:10)"
+
+msgid "Relative"
+msgstr "Относительное"
+
+msgid "Both"
+msgstr "Оба"
+
+msgid "Updated format"
+msgstr "Формат обновлено"
+
+msgid "Colors"
+msgstr "Цвета"
+
+msgid "Yellow below, %"
+msgstr "Жёлтый ниже, %"
+
+msgid "Red below, %"
+msgstr "Красный ниже, %"
+
+msgid "Font"
+msgstr "Шрифт"
+
+msgid "System"
+msgstr "Системный"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Interface"
+msgstr "Интерфейс"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Russian"
+msgstr "Русский"
+
+msgid "English"
+msgstr "English"
+
+msgid "Auto follows the system language."
+msgstr "Авто следует языку системы."

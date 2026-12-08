@@ -14,9 +14,9 @@
             <label>Per provider display settings as JSON.</label>
             <default>{"opencode-go":{"panelWindow":"monthly","panelWindows":["monthly"],"panelWindowLabels":true,"windowLabels":{},"windowWindows":["rolling","weekly","monthly"],"panelCaption":true,"panelBar":true,"panelReset":false,"panelLabel":""},"openai":{"panelWindow":"weekly","panelWindows":["rolling","weekly"],"panelWindowLabels":true,"windowLabels":{},"windowWindows":["rolling","weekly"],"panelCaption":true,"panelBar":true,"panelReset":false,"panelLabel":""}}</default>
         </entry>
-        <entry name="windowLabelLanguage" type="String">
-            <label>Window label language: ru or en.</label>
-            <default>en</default>
+        <entry name="uiLanguage" type="String">
+            <label>Interface language: auto, ru or en.</label>
+            <default>auto</default>
         </entry>
         <entry name="providerOrder" type="String">
             <label>Provider display order, comma separated.</label>
@@ -261,10 +261,6 @@
         <entry name="percentMode" type="String">
             <label>Show remaining or used quota.</label>
             <default>left</default>
-        </entry>
-        <entry name="relativeUnits" type="String">
-            <label>Relative time units: ru or en.</label>
-            <default>en</default>
         </entry>
         <entry name="resetFormat" type="String">
             <label>Time format until reset.</label>

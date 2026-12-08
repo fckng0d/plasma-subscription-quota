@@ -5,8 +5,19 @@ import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.plasma.plasma5support as P5Support
 
+import "translations-ru.js" as Translations
+
 KCM.SimpleKCM {
     id: page
+
+    function tr(message, context) {
+        if (cfg_uiLanguage === "en") return message;
+        if (cfg_uiLanguage === "ru") {
+            var key = context ? context + "\u0004" + message : message;
+            return Translations.table[key] || message;
+        }
+        return context ? i18nc(context, message) : i18n(message);
+    }
 
     property string cfg_panelMode: "all"
     property string cfg_panelIds: ""
@@ -15,7 +26,7 @@ KCM.SimpleKCM {
     property string cfg_connectionLabels: "{}"
     property string cfg_providerDisplay: ""
     property string cfg_providerOrder: "opencode-go,openai"
-    property string cfg_windowLabelLanguage: "en"
+    property string cfg_uiLanguage: "auto"
     property alias cfg_refreshHidden: hiddenCheck.checked
     property alias cfg_autoRefresh: autoRefreshCheck.checked
     property alias cfg_showPanel: showPanelCheck.checked
@@ -63,7 +74,6 @@ KCM.SimpleKCM {
 
     property string cfg_updatedMode: "time"
     property string cfg_percentMode: "left"
-    property string cfg_relativeUnits: "en"
     property string cfg_resetFormat: "short"
     property string cfg_updatedFormat: "short"
 
@@ -108,17 +118,17 @@ KCM.SimpleKCM {
     })
 
     readonly property var timeFormatModel: [
-        { label: "Полный (д ч м с)", value: "full" },
-        { label: "Без секунд (д ч м)", value: "short" },
-        { label: "Дни и часы (д ч)", value: "dh" },
-        { label: "Часы и минуты (ч м)", value: "hm" },
-        { label: "Две крупные единицы", value: "compact" },
-        { label: "Только крупная единица", value: "largest" },
-        { label: "Кратко (1.5д)", value: "decimal" },
-        { label: "Часы:минуты:секунды", value: "clock" },
-        { label: "Часы:минуты", value: "clockHM" },
-        { label: "Всего минут", value: "minutes" },
-        { label: "Всего часов", value: "hours" }
+        { label: page.tr("Full (d h m s)"), value: "full" },
+        { label: page.tr("No seconds (d h m)"), value: "short" },
+        { label: page.tr("Days and hours (d h)"), value: "dh" },
+        { label: page.tr("Hours and minutes (h m)"), value: "hm" },
+        { label: page.tr("Two largest units"), value: "compact" },
+        { label: page.tr("Largest unit only"), value: "largest" },
+        { label: page.tr("Short (1.5d)"), value: "decimal" },
+        { label: page.tr("Hours:minutes:seconds"), value: "clock" },
+        { label: page.tr("Hours:minutes"), value: "clockHM" },
+        { label: page.tr("Total minutes"), value: "minutes" },
+        { label: page.tr("Total hours"), value: "hours" }
     ]
 
     function weightIndex(value, fallback) {
@@ -142,11 +152,11 @@ KCM.SimpleKCM {
     }
 
     readonly property var weightModel: [
-        { label: "Тонкий", value: "Normal" },
-        { label: "Средний", value: "Medium" },
-        { label: "Полужирный", value: "DemiBold" },
-        { label: "Жирный", value: "Bold" },
-        { label: "Очень жирный", value: "Black" }
+        { label: page.tr("Thin"), value: "Normal" },
+        { label: page.tr("Medium"), value: "Medium" },
+        { label: page.tr("DemiBold"), value: "DemiBold" },
+        { label: page.tr("Bold"), value: "Bold" },
+        { label: page.tr("Black"), value: "Black" }
     ]
 
     readonly property string scriptsDir: {
@@ -271,10 +281,9 @@ KCM.SimpleKCM {
     }
 
     function windowDefaultLabel(key) {
-        var en = page.cfg_windowLabelLanguage === "en";
-        if (key === "rolling") return en ? "5h" : "5ч";
-        if (key === "weekly") return en ? "Week" : "Нед";
-        if (key === "monthly") return en ? "Month" : "Мес";
+        if (key === "rolling") return page.tr("5h");
+        if (key === "weekly") return page.tr("Week", "short");
+        if (key === "monthly") return page.tr("Month", "short");
         return "";
     }
 
@@ -311,7 +320,7 @@ KCM.SimpleKCM {
         }
         page.pendingPoll = ({});
         if (parts.length === 0) return;
-        page.connectionStatus = "Сохраняю интервал...";
+        page.connectionStatus = page.tr("Saving interval...");
         connRunner.connectSource("/bin/sh -c " + page.shq(parts.join(" && ")));
     }
 
@@ -422,9 +431,9 @@ KCM.SimpleKCM {
             page.connectionRows = rows;
             page.providerPoll = parsed.providers || ({});
             page.syncMaps();
-            if (rows.length === 0) page.connectionStatus = "Нет подключений";
+            if (rows.length === 0) page.connectionStatus = page.tr("No connections");
         } catch (error) {
-            page.connectionStatus = "Не удалось прочитать список подключений";
+            page.connectionStatus = page.tr("Could not read the connection list");
         }
     }
 
@@ -499,7 +508,7 @@ KCM.SimpleKCM {
             if (source.indexOf(" list") !== -1) {
                 page.parseConnections(stdout);
             } else {
-                page.connectionStatus = stderr !== "" ? stderr : "Сохранено";
+                page.connectionStatus = stderr !== "" ? stderr : page.tr("Saved");
                 page.reloadConnections();
                 page.notifyWidget();
                 if (source.indexOf(" add ") !== -1) {
@@ -528,7 +537,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Кнопка «Применить» сохраняет отображение, оформление и режим обновления. Подключения, их подписи и интервалы опроса сохраняются сразу."
+            text: page.tr("Apply saves display, appearance and refresh mode. Connections, their labels and polling intervals are saved immediately.")
             font: Kirigami.Theme.smallFont
             opacity: 0.8
         }
@@ -536,7 +545,58 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Подключения"
+            text: page.tr("Interface")
+            font.pixelSize: 15
+            font.weight: Font.DemiBold
+            Layout.topMargin: 4
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 8
+
+            Label {
+                text: page.tr("Language")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelComboBox {
+                id: uiLanguageBox
+                Layout.preferredWidth: 280
+                textRole: "label"
+                valueRole: "value"
+                onActivated: page.cfg_uiLanguage = currentValue
+                model: [
+                    { label: page.tr("Auto"), value: "auto" },
+                    { label: page.tr("Russian"), value: "ru" },
+                    { label: page.tr("English"), value: "en" }
+                ]
+                currentIndex: page.cfg_uiLanguage === "ru" ? 1
+                    : page.cfg_uiLanguage === "en" ? 2 : 0
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            wrapMode: Text.WordWrap
+            visible: page.cfg_uiLanguage === "auto"
+            text: page.tr("Auto follows the system language.")
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: page.tr("Connections")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 4
@@ -549,7 +609,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Отметьте, где показывать подключение. Название подписи применяется кнопкой «Применить»."
+            text: page.tr("Choose where to show each connection. The display name is applied with Apply.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -574,25 +634,25 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 120
                         Layout.maximumWidth: 220
-                        placeholderText: "Название подписи"
+                        placeholderText: page.tr("Display name")
                         text: page.connectionLabelValue(modelData)
                         onTextEdited: page.setConnectionLabel(modelData, text)
                         onEditingFinished: page.setConnectionLabel(modelData, text)
                     }
                     CheckBox {
-                        text: "Панель"
+                        text: page.tr("Panel")
                         checked: page.included("panel", modelData.id)
                         onClicked: page.toggle("panel", modelData.id, checked)
                     }
                     CheckBox {
-                        text: "Окно"
+                        text: page.tr("Popup")
                         checked: page.included("window", modelData.id)
                         onClicked: page.toggle("window", modelData.id, checked)
                     }
                     Button {
-                        text: "Удалить"
+                        text: page.tr("Remove")
                         onClicked: {
-                            page.connectionStatus = "Удаляю...";
+                            page.connectionStatus = page.tr("Removing...");
                             connRunner.connectSource(
                                 "python3 " + page.shq(page.connectionsPath) + " remove "
                                 + page.shq(modelData.id));
@@ -607,28 +667,28 @@ KCM.SimpleKCM {
             spacing: 8
 
             Button {
-                text: "Добавить подключение"
+                text: page.tr("Add connection")
                 onClicked: addProviderMenu.open()
             }
             Menu {
                 id: addProviderMenu
                 MenuItem {
-                    text: "OpenCode · ключ"
+                    text: page.tr("OpenCode · key")
                     onTriggered: {
                         page.addMode = "opencode-go";
                         connLabelField.text = "OpenCode Go";
                     }
                 }
                 MenuItem {
-                    text: "ChatGPT · вход через браузер"
+                    text: page.tr("ChatGPT · browser sign-in")
                     onTriggered: {
-                        page.connectionStatus = "Ожидаю вход в браузере...";
+                        page.connectionStatus = page.tr("Waiting for browser sign-in...");
                         connRunner.connectSource("python3 " + page.shq(page.loginPath));
                     }
                 }
             }
             Button {
-                text: "Обновить список"
+                text: page.tr("Reload list")
                 onClicked: page.reloadConnections()
             }
             Label {
@@ -649,7 +709,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Название"
+                text: page.tr("Name")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -659,11 +719,11 @@ KCM.SimpleKCM {
                 id: connLabelField
                 Layout.fillWidth: true
                 Layout.maximumWidth: 320
-                placeholderText: "Например, OpenCode Console"
+                placeholderText: page.tr("For example, OpenCode Console")
             }
 
             Label {
-                text: "Ключ OpenCode"
+                text: page.tr("OpenCode key")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -679,13 +739,13 @@ KCM.SimpleKCM {
 
             Item { Layout.fillWidth: true }
             Button {
-                text: "Добавить OpenCode"
+                text: page.tr("Add OpenCode")
                 onClicked: {
                     if (connLabelField.text.trim() === "" || connKeyField.text.trim() === "") {
-                        page.connectionStatus = "Нужны название и ключ";
+                        page.connectionStatus = page.tr("Name and key are required");
                         return;
                     }
-                    page.connectionStatus = "Сохраняю...";
+                    page.connectionStatus = page.tr("Saving...");
                     connRunner.connectSource(
                         "python3 " + page.shq(page.connectionsPath) + " add --provider opencode-go --label "
                         + page.shq(connLabelField.text) + " --key " + page.shq(connKeyField.text));
@@ -697,7 +757,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "OpenCode нужен ключ oc_sk_... из OpenCode Console. ChatGPT входит через браузер."
+            text: page.tr("OpenCode needs an oc_sk_... key from OpenCode Console. ChatGPT signs in through the browser.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -705,7 +765,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Обновление"
+            text: page.tr("Refresh")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -716,14 +776,14 @@ KCM.SimpleKCM {
 
         CheckBox {
             id: autoRefreshCheck
-            text: "Автоматически обновлять данные"
+            text: page.tr("Refresh data automatically")
         }
         Label {
             visible: !autoRefreshCheck.checked
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Данные не будут обновляться сами. Кнопка «Обновить» в окне продолжит работать, а в окне появится пометка."
+            text: page.tr("Data will not refresh by itself. The Refresh button in the popup still works and the popup shows a notice.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -731,13 +791,13 @@ KCM.SimpleKCM {
         CheckBox {
             id: hiddenCheck
             enabled: autoRefreshCheck.checked
-            text: "Обновлять скрытые подписки в фоне"
+            text: page.tr("Refresh hidden subscriptions in the background")
         }
 
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Провайдеры"
+            text: page.tr("Providers")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -753,7 +813,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Порядок отображения"
+                text: page.tr("Display order")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -766,30 +826,10 @@ KCM.SimpleKCM {
                 valueRole: "value"
                 onActivated: page.cfg_providerOrder = currentValue
                 model: [
-                    { label: "OpenCode, затем ChatGPT", value: "opencode-go,openai" },
-                    { label: "ChatGPT, затем OpenCode", value: "openai,opencode-go" }
+                    { label: page.tr("OpenCode, then ChatGPT"), value: "opencode-go,openai" },
+                    { label: page.tr("ChatGPT, then OpenCode"), value: "openai,opencode-go" }
                 ]
                 currentIndex: page.cfg_providerOrder === "openai,opencode-go" ? 1 : 0
-            }
-
-            Label {
-                text: "Язык подписей окон"
-                Layout.preferredWidth: 150
-                horizontalAlignment: Text.AlignRight
-                font: Kirigami.Theme.smallFont
-                opacity: 0.7
-            }
-            NoWheelComboBox {
-                id: windowLabelLanguageBox
-                Layout.preferredWidth: 280
-                textRole: "label"
-                valueRole: "value"
-                onActivated: page.cfg_windowLabelLanguage = currentValue
-                model: [
-                    { label: "Русский", value: "ru" },
-                    { label: "English", value: "en" }
-                ]
-                currentIndex: page.cfg_windowLabelLanguage === "en" ? 1 : 0
             }
         }
 
@@ -797,7 +837,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Для каждого провайдера: как часто опрашивать, что показывать в панели и какие окна показывать в окне. Интервал сохраняется сразу."
+            text: page.tr("Per provider: how often to poll, what to show in the panel and which limits to show in the popup. The interval is saved immediately.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -822,7 +862,7 @@ KCM.SimpleKCM {
                     font.weight: Font.DemiBold
                 }
                 Label {
-                    text: "Подписка Go"
+                    text: page.tr("Go subscription")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -834,7 +874,7 @@ KCM.SimpleKCM {
                     rowSpacing: 8
 
                     Label {
-                        text: "Опрос, минут"
+                        text: page.tr("Poll, minutes")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -850,7 +890,7 @@ KCM.SimpleKCM {
                     }
 
                     Label {
-                        text: "Окна в панели"
+                        text: page.tr("Panel limits")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -859,23 +899,23 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "5 часов"
+                            text: page.tr("5 hours")
                             checked: page.panelWindowChecked("opencode-go", "rolling")
                             onClicked: page.togglePanelWindow("opencode-go", "rolling", checked)
                         }
                         CheckBox {
-                            text: "Неделя"
+                            text: page.tr("Week")
                             checked: page.panelWindowChecked("opencode-go", "weekly")
                             onClicked: page.togglePanelWindow("opencode-go", "weekly", checked)
                         }
                         CheckBox {
-                            text: "Месяц"
+                            text: page.tr("Month")
                             checked: page.panelWindowChecked("opencode-go", "monthly")
                             onClicked: page.togglePanelWindow("opencode-go", "monthly", checked)
                         }
                     }
                     Label {
-                        text: "Заголовок в панели"
+                        text: page.tr("Panel title")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -883,14 +923,14 @@ KCM.SimpleKCM {
                     }
                     TextField {
                         Layout.preferredWidth: 180
-                        placeholderText: "Как у провайдера"
+                        placeholderText: page.tr("Provider default")
                         text: page.displayValue("opencode-go", "panelLabel")
                         onTextEdited: page.updateDisplay("opencode-go", "panelLabel", text)
                         onEditingFinished: page.updateDisplay("opencode-go", "panelLabel", text)
                     }
 
                     Label {
-                        text: "Элементы панели"
+                        text: page.tr("Panel elements")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -899,24 +939,24 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "Подпись"
+                            text: page.tr("Label")
                             checked: page.displayValue("opencode-go", "panelCaption")
                             onClicked: page.updateDisplay("opencode-go", "panelCaption", checked)
                         }
                         CheckBox {
-                            text: "Полоска"
+                            text: page.tr("Bar")
                             checked: page.displayValue("opencode-go", "panelBar")
                             onClicked: page.updateDisplay("opencode-go", "panelBar", checked)
                         }
                         CheckBox {
-                            text: "Сброс"
+                            text: page.tr("Reset")
                             checked: page.displayValue("opencode-go", "panelReset")
                             onClicked: page.updateDisplay("opencode-go", "panelReset", checked)
                         }
                     }
 
                     Label {
-                        text: "В окне"
+                        text: page.tr("In popup")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -925,17 +965,17 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "5 часов"
+                            text: page.tr("5 hours")
                             checked: page.windowChecked("opencode-go", "rolling")
                             onClicked: page.toggleWindow("opencode-go", "rolling", checked)
                         }
                         CheckBox {
-                            text: "Неделя"
+                            text: page.tr("Week")
                             checked: page.windowChecked("opencode-go", "weekly")
                             onClicked: page.toggleWindow("opencode-go", "weekly", checked)
                         }
                         CheckBox {
-                            text: "Месяц"
+                            text: page.tr("Month")
                             checked: page.windowChecked("opencode-go", "monthly")
                             onClicked: page.toggleWindow("opencode-go", "monthly", checked)
                         }
@@ -971,7 +1011,7 @@ KCM.SimpleKCM {
                     rowSpacing: 8
 
                     Label {
-                        text: "Опрос, минут"
+                        text: page.tr("Poll, minutes")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -987,7 +1027,7 @@ KCM.SimpleKCM {
                     }
 
                     Label {
-                        text: "Окна в панели"
+                        text: page.tr("Panel limits")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -996,18 +1036,18 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "5 часов"
+                            text: page.tr("5 hours")
                             checked: page.panelWindowChecked("openai", "rolling")
                             onClicked: page.togglePanelWindow("openai", "rolling", checked)
                         }
                         CheckBox {
-                            text: "Неделя"
+                            text: page.tr("Week")
                             checked: page.panelWindowChecked("openai", "weekly")
                             onClicked: page.togglePanelWindow("openai", "weekly", checked)
                         }
                     }
                     Label {
-                        text: "Заголовок в панели"
+                        text: page.tr("Panel title")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -1015,14 +1055,14 @@ KCM.SimpleKCM {
                     }
                     TextField {
                         Layout.preferredWidth: 180
-                        placeholderText: "Как у провайдера"
+                        placeholderText: page.tr("Provider default")
                         text: page.displayValue("openai", "panelLabel")
                         onTextEdited: page.updateDisplay("openai", "panelLabel", text)
                         onEditingFinished: page.updateDisplay("openai", "panelLabel", text)
                     }
 
                     Label {
-                        text: "Элементы панели"
+                        text: page.tr("Panel elements")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -1031,24 +1071,24 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "Подпись"
+                            text: page.tr("Label")
                             checked: page.displayValue("openai", "panelCaption")
                             onClicked: page.updateDisplay("openai", "panelCaption", checked)
                         }
                         CheckBox {
-                            text: "Полоска"
+                            text: page.tr("Bar")
                             checked: page.displayValue("openai", "panelBar")
                             onClicked: page.updateDisplay("openai", "panelBar", checked)
                         }
                         CheckBox {
-                            text: "Сброс"
+                            text: page.tr("Reset")
                             checked: page.displayValue("openai", "panelReset")
                             onClicked: page.updateDisplay("openai", "panelReset", checked)
                         }
                     }
 
                     Label {
-                        text: "В окне"
+                        text: page.tr("In popup")
                         Layout.preferredWidth: 150
                         horizontalAlignment: Text.AlignRight
                         font: Kirigami.Theme.smallFont
@@ -1057,12 +1097,12 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
-                            text: "5 часов"
+                            text: page.tr("5 hours")
                             checked: page.windowChecked("openai", "rolling")
                             onClicked: page.toggleWindow("openai", "rolling", checked)
                         }
                         CheckBox {
-                            text: "Неделя"
+                            text: page.tr("Week")
                             checked: page.windowChecked("openai", "weekly")
                             onClicked: page.toggleWindow("openai", "weekly", checked)
                         }
@@ -1074,7 +1114,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Значения"
+            text: page.tr("Values")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -1090,7 +1130,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Показывать"
+                text: page.tr("Show")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1104,8 +1144,8 @@ KCM.SimpleKCM {
                 onActivated: page.cfg_percentMode = currentValue
                 currentIndex: page.cfg_percentMode === "used" ? 1 : 0
                 model: [
-                    { label: "Остаток", value: "left" },
-                    { label: "Использовано", value: "used" }
+                    { label: page.tr("Remaining"), value: "left" },
+                    { label: page.tr("Used"), value: "used" }
                 ]
             }
         }
@@ -1113,7 +1153,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Панель"
+            text: page.tr("Panel")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -1124,14 +1164,14 @@ KCM.SimpleKCM {
 
         CheckBox {
             id: showPanelCheck
-            text: "Показывать лимиты в панели"
+            text: page.tr("Show limits in the panel")
         }
         Label {
             visible: !showPanelCheck.checked
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Если выключено, в панели остаётся только значок. Окно по клику работает как обычно."
+            text: page.tr("When off, the panel shows only the icon. Clicking still opens the popup.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -1143,7 +1183,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Раскладка лимитов"
+                text: page.tr("Limit layout")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1160,16 +1200,16 @@ KCM.SimpleKCM {
                     : page.cfg_panelMetricLayout === "bar_value" ? 3
                     : page.cfg_panelMetricLayout === "value_only" ? 4 : 0
                 model: [
-                    { label: "Значение над шкалой", value: "stack" },
-                    { label: "Значение и шкала в строку", value: "inline" },
-                    { label: "Значение, шкала справа", value: "value_bar" },
-                    { label: "Шкала, значение справа", value: "bar_value" },
-                    { label: "Только значение", value: "value_only" }
+                    { label: page.tr("Value above bar"), value: "stack" },
+                    { label: page.tr("Value and bar inline"), value: "inline" },
+                    { label: page.tr("Value, bar on the right"), value: "value_bar" },
+                    { label: page.tr("Bar, value on the right"), value: "bar_value" },
+                    { label: page.tr("Value only"), value: "value_only" }
                 ]
             }
 
             Label {
-                text: "Ширина шкалы"
+                text: page.tr("Bar width")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1183,13 +1223,13 @@ KCM.SimpleKCM {
                 onActivated: page.cfg_panelBarScope = currentValue
                 currentIndex: page.cfg_panelBarScope === "block" ? 1 : 0
                 model: [
-                    { label: "По ширине значения", value: "value" },
-                    { label: "По ширине блока", value: "block" }
+                    { label: page.tr("Fit value width"), value: "value" },
+                    { label: page.tr("Fit block width"), value: "block" }
                 ]
             }
 
             Label {
-                text: "Подпись провайдера"
+                text: page.tr("Provider label")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1205,15 +1245,15 @@ KCM.SimpleKCM {
                     : page.cfg_panelLabelPosition === "right" ? 2
                     : page.cfg_panelLabelPosition === "hidden" ? 3 : 0
                 model: [
-                    { label: "Сверху", value: "above" },
-                    { label: "Слева", value: "left" },
-                    { label: "Справа", value: "right" },
-                    { label: "Скрыть", value: "hidden" }
+                    { label: page.tr("Above"), value: "above" },
+                    { label: page.tr("Left"), value: "left" },
+                    { label: page.tr("Right"), value: "right" },
+                    { label: page.tr("Hidden"), value: "hidden" }
                 ]
             }
 
             Label {
-                text: "Выравнивание подписи"
+                text: page.tr("Label alignment")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1228,14 +1268,14 @@ KCM.SimpleKCM {
                 currentIndex: page.cfg_panelLabelAlign === "left" ? 0
                     : page.cfg_panelLabelAlign === "right" ? 2 : 1
                 model: [
-                    { label: "Слева", value: "left" },
-                    { label: "По центру", value: "center" },
-                    { label: "Справа", value: "right" }
+                    { label: page.tr("Left"), value: "left" },
+                    { label: page.tr("Center"), value: "center" },
+                    { label: page.tr("Right"), value: "right" }
                 ]
             }
 
             Label {
-                text: "Название лимита"
+                text: page.tr("Limit name")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1252,16 +1292,16 @@ KCM.SimpleKCM {
                     : page.cfg_panelWindowLabelPosition === "below" ? 3
                     : page.cfg_panelWindowLabelPosition === "hidden" ? 4 : 0
                 model: [
-                    { label: "Сверху", value: "above" },
-                    { label: "Слева", value: "left" },
-                    { label: "Справа", value: "right" },
-                    { label: "Снизу", value: "below" },
-                    { label: "Скрыть", value: "hidden" }
+                    { label: page.tr("Above"), value: "above" },
+                    { label: page.tr("Left"), value: "left" },
+                    { label: page.tr("Right"), value: "right" },
+                    { label: page.tr("Below"), value: "below" },
+                    { label: page.tr("Hidden"), value: "hidden" }
                 ]
             }
 
             Label {
-                text: "Выравнивание названия"
+                text: page.tr("Name alignment")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1276,9 +1316,9 @@ KCM.SimpleKCM {
                 currentIndex: page.cfg_panelWindowLabelAlign === "left" ? 0
                     : page.cfg_panelWindowLabelAlign === "right" ? 2 : 1
                 model: [
-                    { label: "Слева", value: "left" },
-                    { label: "По центру", value: "center" },
-                    { label: "Справа", value: "right" }
+                    { label: page.tr("Left"), value: "left" },
+                    { label: page.tr("Center"), value: "center" },
+                    { label: page.tr("Right"), value: "right" }
                 ]
             }
         }
@@ -1286,7 +1326,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Подписи лимитов в панели"
+            text: page.tr("Panel limit labels")
             font.weight: Font.DemiBold
             Layout.topMargin: 8
         }
@@ -1295,7 +1335,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             wrapMode: Text.WordWrap
-            text: "Пустое поле означает имя провайдера. Подписи относятся только к панели."
+            text: page.tr("An empty field means the provider name. Labels apply to the panel only.")
             font: Kirigami.Theme.smallFont
             opacity: 0.7
         }
@@ -1316,7 +1356,7 @@ KCM.SimpleKCM {
             RowLayout {
                 spacing: 8
                 CheckBox {
-                    text: "Показывать"
+                    text: page.tr("Show")
                     checked: page.displayValue("opencode-go", "panelWindowLabels")
                     onClicked: page.updateDisplay("opencode-go", "panelWindowLabels", checked)
                 }
@@ -1350,7 +1390,7 @@ KCM.SimpleKCM {
             RowLayout {
                 spacing: 8
                 CheckBox {
-                    text: "Показывать"
+                    text: page.tr("Show")
                     checked: page.displayValue("openai", "panelWindowLabels")
                     onClicked: page.updateDisplay("openai", "panelWindowLabels", checked)
                 }
@@ -1378,7 +1418,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт подписи, %"
+                    text: page.tr("Label font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1396,7 +1436,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт названия лимита, %"
+                    text: page.tr("Limit name font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1414,7 +1454,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт лимита, %"
+                    text: page.tr("Limit font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1432,7 +1472,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт сброса, %"
+                    text: page.tr("Reset font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1456,7 +1496,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Масштаб, %"
+                    text: page.tr("Scale, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1474,7 +1514,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Отступ, px"
+                    text: page.tr("Padding, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1491,7 +1531,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Полоска, px"
+                    text: page.tr("Bar, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1514,7 +1554,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Толщина процента"
+                    text: page.tr("Value weight")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1533,7 +1573,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Толщина подписи"
+                    text: page.tr("Label weight")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1558,7 +1598,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Фон, %"
+                    text: page.tr("Background, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1576,7 +1616,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Яркость цветов, %"
+                    text: page.tr("Color brightness, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1591,7 +1631,7 @@ KCM.SimpleKCM {
             }
             CheckBox {
                 id: monochromeCheck
-                text: "Монохром"
+                text: page.tr("Monochrome")
                 Layout.alignment: Qt.AlignBottom
             }
         }
@@ -1599,7 +1639,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Окно"
+            text: page.tr("Popup")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -1615,7 +1655,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Масштаб текста, %"
+                text: page.tr("Text scale, %")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1640,7 +1680,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт заголовка, %"
+                    text: page.tr("Title font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1658,7 +1698,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт провайдера, %"
+                    text: page.tr("Provider font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1676,7 +1716,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт названия лимита, %"
+                    text: page.tr("Limit name font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1700,7 +1740,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт значения, %"
+                    text: page.tr("Value font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1718,7 +1758,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт сброса, %"
+                    text: page.tr("Reset font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1736,7 +1776,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Шрифт обновлено, %"
+                    text: page.tr("Updated font, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1760,7 +1800,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Отступ, px"
+                    text: page.tr("Padding, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1777,7 +1817,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Интервал строк, px"
+                    text: page.tr("Row spacing, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1794,7 +1834,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Полоска, px"
+                    text: page.tr("Bar, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1817,7 +1857,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Между провайдерами, px"
+                    text: page.tr("Between providers, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1834,7 +1874,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Высота строки, px"
+                    text: page.tr("Row height, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1852,7 +1892,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Скругление, px"
+                    text: page.tr("Corner radius, px")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1875,7 +1915,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Толщина процента"
+                    text: page.tr("Value weight")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1894,7 +1934,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Толщина заголовка"
+                    text: page.tr("Title weight")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -1910,7 +1950,7 @@ KCM.SimpleKCM {
             }
             CheckBox {
                 id: windowSeparatorCheck
-                text: "Линия между провайдерами"
+                text: page.tr("Line between providers")
                 Layout.alignment: Qt.AlignBottom
             }
         }
@@ -1918,7 +1958,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Сброс"
+            text: page.tr("Reset")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -1933,11 +1973,11 @@ KCM.SimpleKCM {
 
             CheckBox {
                 id: resetDateCheck
-                text: "Дата и время"
+                text: page.tr("Date and time")
             }
             CheckBox {
                 id: resetCountdownCheck
-                text: "Сколько осталось"
+                text: page.tr("Time left")
             }
             Item { Layout.fillWidth: true }
         }
@@ -1949,7 +1989,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Формат до сброса"
+                text: page.tr("Reset format")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1969,7 +2009,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Время"
+            text: page.tr("Time")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -1985,7 +2025,7 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
-                text: "Время обновления"
+                text: page.tr("Updated time")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -1999,34 +2039,14 @@ KCM.SimpleKCM {
                 onActivated: page.cfg_updatedMode = currentValue
                 currentIndex: page.cfg_updatedMode === "relative" ? 1 : page.cfg_updatedMode === "both" ? 2 : 0
                 model: [
-                    { label: "Время (16:10)", value: "time" },
-                    { label: "Относительное", value: "relative" },
-                    { label: "Оба", value: "both" }
+                    { label: page.tr("Time (16:10)"), value: "time" },
+                    { label: page.tr("Relative"), value: "relative" },
+                    { label: page.tr("Both"), value: "both" }
                 ]
             }
 
             Label {
-                text: "Единицы"
-                Layout.preferredWidth: 150
-                horizontalAlignment: Text.AlignRight
-                font: Kirigami.Theme.smallFont
-                opacity: 0.7
-            }
-            NoWheelComboBox {
-                id: unitsBox
-                Layout.preferredWidth: 200
-                textRole: "label"
-                valueRole: "value"
-                onActivated: page.cfg_relativeUnits = currentValue
-                currentIndex: page.cfg_relativeUnits === "en" ? 1 : 0
-                model: [
-                    { label: "Русские (д, ч, м, с)", value: "ru" },
-                    { label: "Латинские (d, h, m, s)", value: "en" }
-                ]
-            }
-
-            Label {
-                text: "Формат обновлено"
+                text: page.tr("Updated format")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
                 font: Kirigami.Theme.smallFont
@@ -2047,7 +2067,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Цвета"
+            text: page.tr("Colors")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -2065,7 +2085,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Жёлтый ниже, %"
+                    text: page.tr("Yellow below, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -2083,7 +2103,7 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: "Красный ниже, %"
+                    text: page.tr("Red below, %")
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -2102,7 +2122,7 @@ KCM.SimpleKCM {
         Label {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            text: "Шрифт"
+            text: page.tr("Font")
             font.pixelSize: 15
             font.weight: Font.DemiBold
             Layout.topMargin: 10
@@ -2122,7 +2142,7 @@ KCM.SimpleKCM {
                 { label: "Adwaita Sans", value: "Adwaita Sans" },
                 { label: "Noto Sans", value: "Noto Sans" },
                 { label: "Fira Sans", value: "Fira Sans" },
-                { label: "Системный", value: "System" }
+                { label: page.tr("System"), value: "System" }
             ]
         }
 
