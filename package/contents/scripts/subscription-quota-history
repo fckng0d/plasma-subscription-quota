@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Return daily quota consumption for one limit or all known limits."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+sys.dont_write_bytecode = True
+
+import history_store
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--connection")
+    parser.add_argument("--window")
+    parser.add_argument("--days", type=int, default=7)
+    parser.add_argument("--all", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.all:
+            result = history_store.all_daily_values(args.days)
+        else:
+            if not args.connection or not args.window:
+                raise SystemExit("--connection and --window are required without --all")
+            result = history_store.daily_values(args.connection, args.window, args.days)
+    except Exception as error:
+        print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
+        return 1
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

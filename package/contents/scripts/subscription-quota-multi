@@ -14,6 +14,10 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True
+
+import history_store
+
 QUOTA = os.environ.get(
     "SUBSCRIPTION_QUOTA_QUOTA",
     str(pathlib.Path(__file__).resolve().with_name("subscription-quota")),
@@ -165,6 +169,32 @@ def main() -> int:
         result.setdefault("provider", provider)
         result.setdefault("label", row.get("label", connection_id))
         results[connection_id] = result
+
+    for connection_id, result in results.items():
+        if not result.get("ok") or not result.get("windows"):
+            continue
+        checked = result.get("checked_at")
+        if not checked:
+            continue
+        try:
+            checked_ts = history_store.parse_timestamp(checked)
+        except ValueError:
+            continue
+        for key, window_data in result["windows"].items():
+            if not isinstance(window_data, dict):
+                continue
+            left = window_data.get("left")
+            if isinstance(left, (int, float)):
+                try:
+                    history_store.record_sample(
+                        connection_id,
+                        key,
+                        checked_ts,
+                        left,
+                        window_data.get("resets_at") or "",
+                    )
+                except OSError:
+                    pass
 
     ordered = [results[key] for key in order if key in visible and key in results]
     print(json.dumps({

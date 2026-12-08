@@ -54,7 +54,13 @@ def main() -> int:
     epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "315532800"))
     date_time = time.gmtime(epoch)[:6]
 
-    files = [path for path in sorted(PACKAGE.rglob("*")) if path.is_file()]
+    files = [
+        path
+        for path in sorted(PACKAGE.rglob("*"))
+        if path.is_file()
+        and "__pycache__" not in path.parts
+        and path.suffix != ".pyc"
+    ]
     if not files:
         fail("package/ is empty")
     for path in files:
