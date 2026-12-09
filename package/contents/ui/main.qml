@@ -377,6 +377,34 @@ PlasmoidItem {
         }
         return scale / 100;
     }
+    readonly property real panelIconScale: {
+        var scale = Number(Plasmoid.configuration.panelIconScale);
+        if (isNaN(scale) || scale < 50 || scale > 200) {
+            scale = 100;
+        }
+        return scale / 100;
+    }
+    readonly property real popupIconScale: {
+        var scale = Number(Plasmoid.configuration.popupIconScale);
+        if (isNaN(scale) || scale < 50 || scale > 200) {
+            scale = 100;
+        }
+        return scale / 100;
+    }
+    readonly property string panelIconPosition: Plasmoid.configuration.panelIconPosition || "left"
+    readonly property int panelIconPadding: {
+        var value = Number(Plasmoid.configuration.panelIconPadding);
+        return isNaN(value) ? 4 : Math.max(0, Math.min(20, value));
+    }
+    readonly property int panelProviderSpacing: {
+        var value = Number(Plasmoid.configuration.panelProviderSpacing);
+        return isNaN(value) ? 10 : Math.max(0, Math.min(40, value));
+    }
+    readonly property bool panelProviderSeparator: Plasmoid.configuration.panelProviderSeparator !== false
+    readonly property int popupIconPadding: {
+        var value = Number(Plasmoid.configuration.popupIconPadding);
+        return isNaN(value) ? 6 : Math.max(0, Math.min(20, value));
+    }
     readonly property string panelLayout: Plasmoid.configuration.panelLayout || "inline"
     readonly property string panelMetricLayout: Plasmoid.configuration.panelMetricLayout || "inline"
     readonly property string panelBarScope: Plasmoid.configuration.panelBarScope || "value"
@@ -482,6 +510,12 @@ PlasmoidItem {
         return provider || root.tr("Subscriptions");
     }
 
+    function providerIcon(provider) {
+        if (provider === "openai") return "ProviderIcon-codex.svg";
+        if (provider === "opencode-go") return "ProviderIcon-opencode.svg";
+        return "";
+    }
+
     function actualWindow(connection, key) {
         if (!connection || !connection.windows) return null;
         return connection.windows[key] || null;
@@ -508,6 +542,7 @@ PlasmoidItem {
                 panelCaption: true,
                 panelBar: true,
                 panelReset: false,
+                panelIcon: true,
                 notifyLow: false,
                 notifyLowPercent: 20,
                 notifyReset: false
@@ -522,6 +557,7 @@ PlasmoidItem {
             panelCaption: true,
             panelBar: true,
             panelReset: false,
+            panelIcon: true,
             notifyLow: false,
             notifyLowPercent: 20,
             notifyReset: false
@@ -548,6 +584,8 @@ PlasmoidItem {
                 ? configured.panelBar === true : defaults.panelBar,
             panelReset: configured.panelReset !== undefined
                 ? configured.panelReset === true : defaults.panelReset,
+            panelIcon: configured.panelIcon !== undefined
+                ? configured.panelIcon === true : defaults.panelIcon,
             panelLabel: configured.panelLabel || "",
             notifyLow: configured.notifyLow !== undefined
                 ? configured.notifyLow === true : defaults.notifyLow,
@@ -665,6 +703,7 @@ PlasmoidItem {
                 caption: caption,
                 metrics: metrics,
                 showCaption: config.panelCaption,
+                showIcon: config.panelIcon,
                 showBar: config.panelBar,
                 showReset: config.panelReset,
                 showWindowLabels: config.panelWindowLabels,
@@ -1239,7 +1278,7 @@ PlasmoidItem {
         RowLayout {
             id: compactContent
             anchors.centerIn: parent
-            spacing: 0
+            spacing: root.panelProviderSpacing
             visible: root.showPanel
             transform: Scale {
                 origin.x: compactContent.width / 2
@@ -1265,11 +1304,9 @@ PlasmoidItem {
                     spacing: 0
 
                     Rectangle {
-                        visible: index > 0
+                        visible: index > 0 && root.panelProviderSeparator
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: Math.round(22 * root.panelScale)
-                        Layout.leftMargin: 5
-                        Layout.rightMargin: 5
                         Layout.alignment: Qt.AlignVCenter
                         color: Qt.rgba(1, 1, 1, 0.10)
                     }
@@ -1277,6 +1314,10 @@ PlasmoidItem {
                     PanelEntry {
                         Layout.alignment: Qt.AlignVCenter
                         entry: modelData
+                        iconFile: root.providerIcon(modelData.provider)
+                        iconPx: Math.max(8, Math.round(12 * root.panelScale * root.panelIconScale))
+                        iconPosition: root.panelIconPosition
+                        iconPadding: root.panelIconPadding
                         fontFamily: root.uiFont
                         labelPosition: root.panelLabelPosition
                         labelAlign: root.panelLabelAlign
@@ -1493,6 +1534,16 @@ PlasmoidItem {
                                         anchors.margins: 4
                                         spacing: 6
 
+                                        ProviderIconImage {
+                                            iconFile: root.providerIcon(modelData.provider)
+                                            visible: iconFile !== ""
+                                            implicitWidth: Math.max(12, Math.round(20 * root.popupScale * root.popupIconScale))
+                                            implicitHeight: implicitWidth
+                                            Layout.leftMargin: root.popupIconPadding
+                                            Layout.rightMargin: root.popupIconPadding
+                                            Layout.alignment: Qt.AlignVCenter
+                                        }
+
                                         PlasmaComponents3.Label {
                                             Layout.fillWidth: true
                                             text: root.providerName(modelData.provider)
@@ -1699,6 +1750,16 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
+
+                        ProviderIconImage {
+                            iconFile: root.providerIcon(modelData.provider)
+                            visible: iconFile !== ""
+                            implicitWidth: Math.max(10, Math.round(16 * root.popupScale * root.popupIconScale))
+                            implicitHeight: implicitWidth
+                            Layout.leftMargin: root.popupIconPadding
+                            Layout.rightMargin: root.popupIconPadding
+                            Layout.alignment: Qt.AlignVCenter
+                        }
 
                         PlasmaComponents3.Label {
                             Layout.fillWidth: true

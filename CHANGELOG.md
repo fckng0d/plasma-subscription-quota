@@ -8,6 +8,7 @@
 - Added optional per-provider low-quota and reset notifications.
 - Added an optional per-provider refresh button.
 - Added a separate activity window with charts for every provider limit, dates, reset markers and 7/30-day ranges.
+- Added provider icons with independent panel position, padding, size toggles, provider spacing and separator settings.
 - Changed history to per-sample deltas so long gaps are marked partial instead of spread across days.
 - Added direct OpenCode key replacement in settings.
 - Added `update-translations.sh` and `po/template.pot`.

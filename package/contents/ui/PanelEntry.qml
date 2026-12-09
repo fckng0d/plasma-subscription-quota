@@ -9,6 +9,8 @@ ColumnLayout {
     property string fontFamily: ""
     property string labelPosition: "above"
     property string labelAlign: "center"
+    property string iconPosition: "left"
+    property int iconPadding: 4
     property string windowLabelPosition: "left"
     property string windowLabelAlign: "center"
     property string metricLayout: "stack"
@@ -23,28 +25,61 @@ ColumnLayout {
     property int windowWeight: Font.Medium
     property int resetWeight: Font.Normal
     property int metricSpacing: 6
+    property string iconFile: ""
+    property int iconPx: Math.max(8, Math.round(captionPx * 1.2))
 
     spacing: 2
 
     readonly property int labelAlignMode: labelAlign === "left"
         ? Text.AlignLeft : (labelAlign === "right" ? Text.AlignRight : Text.AlignHCenter)
+    readonly property bool showIconNow: entry.showIcon === true
+        && iconFile !== "" && iconPosition !== "hidden"
+    readonly property bool showCaptionNow: entry.showCaption === true
+        && labelPosition !== "hidden"
 
-    Text {
-        visible: root.entry.showCaption === true && root.labelPosition === "above"
-        Layout.fillWidth: true
-        text: root.entry.caption || ""
-        horizontalAlignment: root.labelAlignMode
-        font.family: root.fontFamily
-        font.pixelSize: root.captionPx
-        font.weight: root.captionWeight
-        color: Kirigami.Theme.disabledTextColor
+    RowLayout {
+        visible: root.showIconNow && root.iconPosition === "above"
+        Layout.alignment: root.labelAlign === "left" ? Qt.AlignLeft
+            : root.labelAlign === "right" ? Qt.AlignRight : Qt.AlignHCenter
+
+        ProviderIconImage {
+            iconFile: root.iconFile
+            implicitWidth: root.iconPx
+            implicitHeight: root.iconPx
+            Layout.leftMargin: root.iconPadding
+            Layout.rightMargin: root.iconPadding
+        }
+    }
+
+    RowLayout {
+        visible: root.showCaptionNow && root.labelPosition === "above"
+        Layout.alignment: root.labelAlign === "left" ? Qt.AlignLeft
+            : root.labelAlign === "right" ? Qt.AlignRight : Qt.AlignHCenter
+
+        Text {
+            text: root.entry.caption || ""
+            font.family: root.fontFamily
+            font.pixelSize: root.captionPx
+            font.weight: root.captionWeight
+            color: Kirigami.Theme.disabledTextColor
+        }
     }
 
     RowLayout {
         spacing: root.metricSpacing
 
+        ProviderIconImage {
+            iconFile: root.iconFile
+            visible: root.showIconNow && root.iconPosition === "left"
+            implicitWidth: root.iconPx
+            implicitHeight: root.iconPx
+            Layout.leftMargin: root.iconPadding
+            Layout.rightMargin: root.iconPadding
+            Layout.alignment: Qt.AlignVCenter
+        }
+
         Text {
-            visible: root.entry.showCaption === true && root.labelPosition === "left"
+            visible: root.showCaptionNow && root.labelPosition === "left"
             text: root.entry.caption || ""
             font.family: root.fontFamily
             font.pixelSize: root.captionPx
@@ -79,12 +114,22 @@ ColumnLayout {
         }
 
         Text {
-            visible: root.entry.showCaption === true && root.labelPosition === "right"
+            visible: root.showCaptionNow && root.labelPosition === "right"
             text: root.entry.caption || ""
             font.family: root.fontFamily
             font.pixelSize: root.captionPx
             font.weight: root.captionWeight
             color: Kirigami.Theme.disabledTextColor
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        ProviderIconImage {
+            iconFile: root.iconFile
+            visible: root.showIconNow && root.iconPosition === "right"
+            implicitWidth: root.iconPx
+            implicitHeight: root.iconPx
+            Layout.leftMargin: root.iconPadding
+            Layout.rightMargin: root.iconPadding
             Layout.alignment: Qt.AlignVCenter
         }
     }

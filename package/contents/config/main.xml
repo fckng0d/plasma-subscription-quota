@@ -86,6 +86,26 @@
             <label>Panel provider label position: above, left, right, hidden.</label>
             <default>left</default>
         </entry>
+        <entry name="panelIconPosition" type="String">
+            <label>Panel provider icon position: above, left, right, hidden.</label>
+            <default>left</default>
+        </entry>
+        <entry name="panelIconPadding" type="Int">
+            <label>Panel provider icon padding, pixels.</label>
+            <default>4</default>
+            <min>0</min>
+            <max>20</max>
+        </entry>
+        <entry name="panelProviderSpacing" type="Int">
+            <label>Panel spacing between providers, pixels.</label>
+            <default>10</default>
+            <min>0</min>
+            <max>40</max>
+        </entry>
+        <entry name="panelProviderSeparator" type="Bool">
+            <label>Show a separator between providers in the panel.</label>
+            <default>true</default>
+        </entry>
         <entry name="panelWindowLabelPosition" type="String">
             <label>Panel limit name position: above, left, right, below, hidden.</label>
             <default>above</default>
@@ -119,6 +139,12 @@
         <entry name="panelResetScale" type="Int">
             <label>Panel reset font scale, percent.</label>
             <default>135</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="panelIconScale" type="Int">
+            <label>Panel provider icon scale, percent.</label>
+            <default>100</default>
             <min>50</min>
             <max>200</max>
         </entry>
@@ -157,6 +183,18 @@
             <default>130</default>
             <min>50</min>
             <max>200</max>
+        </entry>
+        <entry name="popupIconScale" type="Int">
+            <label>Popup and activity provider icon scale, percent.</label>
+            <default>100</default>
+            <min>50</min>
+            <max>200</max>
+        </entry>
+        <entry name="popupIconPadding" type="Int">
+            <label>Popup and activity provider icon padding, pixels.</label>
+            <default>6</default>
+            <min>0</min>
+            <max>20</max>
         </entry>
         <entry name="panelScale" type="Int">
             <label>Panel text scale, percent.</label>

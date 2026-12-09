@@ -22,6 +22,8 @@ automatic or manual refresh.
 - Optional low-quota and reset notifications, configured per provider.
 - Optional per-provider refresh button in the popup.
 - Daily consumption chart for each limit, with 7- and 30-day ranges.
+- Optional provider icons in the panel, popup, activity window and connection list, with independent position, padding and size settings.
+- Adjustable spacing and separator between providers in the panel.
 - Interface language: automatic from the system locale, Russian or English.
 - Connections are stored separately from the widget settings.
 
@@ -218,6 +220,9 @@ package/
     config/
       config.qml
       main.xml
+    icons/
+      ProviderIcon-codex.svg
+      ProviderIcon-opencode.svg
     locale/
       ru/LC_MESSAGES/plasma_applet_org.subscription.quota.mo
     scripts/
@@ -232,6 +237,7 @@ package/
       main.qml
       configGeneral.qml
       TrendChart.qml
+      ProviderIconImage.qml
       PanelEntry.qml
       PanelMetric.qml
       PanelBar.qml
@@ -260,6 +266,9 @@ update-translations.sh
 - Provider APIs are unofficial, so they can break when the services change.
 - A Plasma panel has a fixed thickness. Tall vertical layouts are scaled down to
   fit.
+- Provider names and icons are trademarks of their respective owners and are
+  used only to identify the service. The Codex and OpenCode icons are adapted
+  from the MIT-licensed codexbar-plasmoid project.
 
 ## License
 

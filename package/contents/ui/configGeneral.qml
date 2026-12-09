@@ -44,12 +44,17 @@ KCM.SimpleKCM {
     property string cfg_panelBarScope: "block"
     property string cfg_panelLabelPosition: "left"
     property string cfg_panelLabelAlign: "center"
+    property string cfg_panelIconPosition: "left"
+    property alias cfg_panelIconPadding: panelIconPaddingSpin.value
+    property alias cfg_panelProviderSpacing: panelProviderSpacingSpin.value
+    property alias cfg_panelProviderSeparator: panelProviderSeparatorCheck.checked
     property string cfg_panelWindowLabelPosition: "left"
     property string cfg_panelWindowLabelAlign: "center"
     property alias cfg_panelCaptionScale: panelCaptionSizeSpin.value
     property alias cfg_panelWindowScale: panelWindowSizeSpin.value
     property alias cfg_panelValueScale: panelValueSizeSpin.value
     property alias cfg_panelResetScale: panelResetSizeSpin.value
+    property alias cfg_panelIconScale: panelIconSizeSpin.value
 
     property alias cfg_monochrome: monochromeCheck.checked
     property alias cfg_backgroundOpacity: backgroundSpin.value
@@ -78,6 +83,8 @@ KCM.SimpleKCM {
     property alias cfg_popupValueScale: popupValueSizeSpin.value
     property alias cfg_popupResetScale: popupResetSizeSpin.value
     property alias cfg_popupUpdatedScale: popupUpdatedSizeSpin.value
+    property alias cfg_popupIconScale: popupIconSizeSpin.value
+    property alias cfg_popupIconPadding: popupIconPaddingSpin.value
 
     property alias cfg_showResetDate: resetDateCheck.checked
     property alias cfg_showResetCountdown: resetCountdownCheck.checked
@@ -114,6 +121,7 @@ KCM.SimpleKCM {
             "panelCaption": true,
             "panelBar": true,
             "panelReset": false,
+            "panelIcon": true,
             "panelLabel": "",
             "notifyLow": false,
             "notifyLowPercent": 20,
@@ -128,6 +136,7 @@ KCM.SimpleKCM {
             "panelCaption": true,
             "panelBar": true,
             "panelReset": false,
+            "panelIcon": true,
             "panelLabel": "",
             "notifyLow": false,
             "notifyLowPercent": 20,
@@ -317,6 +326,12 @@ KCM.SimpleKCM {
             return order.indexOf(a) - order.indexOf(b);
         });
         page.updateDisplay(provider, "panelWindows", current);
+    }
+
+    function providerIcon(provider) {
+        if (provider === "openai") return "ProviderIcon-codex.svg";
+        if (provider === "opencode-go") return "ProviderIcon-opencode.svg";
+        return "";
     }
 
     function windowDefaultLabel(key) {
@@ -670,6 +685,13 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                     spacing: 8
 
+                    ProviderIconImage {
+                        iconFile: page.providerIcon(modelData.provider)
+                        visible: iconFile !== ""
+                        implicitWidth: 16
+                        implicitHeight: 16
+                        Layout.alignment: Qt.AlignVCenter
+                    }
                     Label {
                         Layout.minimumWidth: 84
                         text: modelData.provider === "openai" ? "ChatGPT" : "OpenCode"
@@ -1007,6 +1029,11 @@ KCM.SimpleKCM {
                     RowLayout {
                         spacing: 10
                         CheckBox {
+                            text: page.tr("Icon")
+                            checked: page.displayValue("opencode-go", "panelIcon") === true
+                            onClicked: page.updateDisplay("opencode-go", "panelIcon", checked)
+                        }
+                        CheckBox {
                             text: page.tr("Label")
                             checked: page.displayValue("opencode-go", "panelCaption")
                             onClicked: page.updateDisplay("opencode-go", "panelCaption", checked)
@@ -1169,6 +1196,11 @@ KCM.SimpleKCM {
                     }
                     RowLayout {
                         spacing: 10
+                        CheckBox {
+                            text: page.tr("Icon")
+                            checked: page.displayValue("openai", "panelIcon") === true
+                            onClicked: page.updateDisplay("openai", "panelIcon", checked)
+                        }
                         CheckBox {
                             text: page.tr("Label")
                             checked: page.displayValue("openai", "panelCaption")
@@ -1380,6 +1412,72 @@ KCM.SimpleKCM {
                     { label: page.tr("Right"), value: "right" },
                     { label: page.tr("Hidden"), value: "hidden" }
                 ]
+            }
+
+            Label {
+                text: page.tr("Icon position")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelComboBox {
+                id: iconPositionBox
+                Layout.preferredWidth: 240
+                textRole: "label"
+                valueRole: "value"
+                onActivated: page.cfg_panelIconPosition = currentValue
+                currentIndex: page.cfg_panelIconPosition === "left" ? 1
+                    : page.cfg_panelIconPosition === "right" ? 2
+                    : page.cfg_panelIconPosition === "hidden" ? 3 : 0
+                model: [
+                    { label: page.tr("Above"), value: "above" },
+                    { label: page.tr("Left"), value: "left" },
+                    { label: page.tr("Right"), value: "right" },
+                    { label: page.tr("Hidden"), value: "hidden" }
+                ]
+            }
+
+            Label {
+                text: page.tr("Icon padding, px")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: panelIconPaddingSpin
+                Layout.preferredWidth: 110
+                from: 0
+                to: 20
+                value: 4
+            }
+
+            Label {
+                text: page.tr("Provider spacing, px")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: panelProviderSpacingSpin
+                Layout.preferredWidth: 110
+                from: 0
+                to: 40
+                value: 10
+            }
+
+            Label {
+                text: page.tr("Line between providers")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            CheckBox {
+                id: panelProviderSeparatorCheck
+                text: page.tr("Show")
             }
 
             Label {
@@ -1615,6 +1713,24 @@ KCM.SimpleKCM {
                     value: 100
                 }
             }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 170
+                spacing: 2
+                Label {
+                    text: page.tr("Icon size, %")
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.7
+                }
+                NoWheelSpinBox {
+                    id: panelIconSizeSpin
+                    Layout.fillWidth: true
+                    from: 50
+                    to: 200
+                    stepSize: 5
+                    value: 100
+                }
+            }
         }
 
         RowLayout {
@@ -1799,6 +1915,37 @@ KCM.SimpleKCM {
                 stepSize: 5
                     value: 100
                 }
+
+            Label {
+                text: page.tr("Icon size, %")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: popupIconSizeSpin
+                Layout.preferredWidth: 110
+                from: 50
+                to: 200
+                stepSize: 5
+                value: 100
+            }
+
+            Label {
+                text: page.tr("Icon padding, px")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: popupIconPaddingSpin
+                Layout.preferredWidth: 110
+                from: 0
+                to: 20
+                value: 6
+            }
         }
 
         RowLayout {
