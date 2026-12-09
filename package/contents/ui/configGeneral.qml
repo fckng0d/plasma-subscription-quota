@@ -1347,6 +1347,22 @@ KCM.SimpleKCM {
             rowSpacing: 8
 
             Label {
+                text: page.tr("Edge padding, px")
+                Layout.preferredWidth: 150
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: panelPaddingSpin
+                Layout.preferredWidth: 110
+                from: 0
+                to: 20
+                value: 4
+            }
+
+            Label {
                 text: page.tr("Limit layout")
                 Layout.preferredWidth: 150
                 horizontalAlignment: Text.AlignRight
@@ -1792,24 +1808,6 @@ KCM.SimpleKCM {
                     to: 200
                     stepSize: 5
                     value: 100
-                }
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.maximumWidth: 170
-                spacing: 2
-                Label {
-                    text: page.tr("Edge padding, px")
-                    wrapMode: Text.Wrap
-                    font: Kirigami.Theme.smallFont
-                    opacity: 0.7
-                }
-                NoWheelSpinBox {
-                    id: panelPaddingSpin
-                    Layout.fillWidth: true
-                    from: 0
-                    to: 20
-                    value: 4
                 }
             }
             ColumnLayout {
