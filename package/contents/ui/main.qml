@@ -401,6 +401,14 @@ PlasmoidItem {
         return isNaN(value) ? 10 : Math.max(0, Math.min(40, value));
     }
     readonly property bool panelProviderSeparator: Plasmoid.configuration.panelProviderSeparator !== false
+    readonly property int panelSeparatorWidth: {
+        var value = Number(Plasmoid.configuration.panelSeparatorWidth);
+        return isNaN(value) ? 1 : Math.max(1, Math.min(40, value));
+    }
+    readonly property int panelSeparatorHeight: {
+        var value = Number(Plasmoid.configuration.panelSeparatorHeight);
+        return isNaN(value) ? 60 : Math.max(10, Math.min(100, value));
+    }
     readonly property int popupIconPadding: {
         var value = Number(Plasmoid.configuration.popupIconPadding);
         return isNaN(value) ? 6 : Math.max(0, Math.min(20, value));
@@ -1278,7 +1286,7 @@ PlasmoidItem {
         RowLayout {
             id: compactContent
             anchors.centerIn: parent
-            spacing: root.panelProviderSpacing
+            spacing: 0
             visible: root.showPanel
             transform: Scale {
                 origin.x: compactContent.width / 2
@@ -1303,16 +1311,48 @@ PlasmoidItem {
                     required property int index
                     spacing: 0
 
-                    Rectangle {
+                    readonly property real previousTrailingPad: {
+                        if (root.panelIconPosition !== "right" || index <= 0) return 0;
+                        var previous = root.panelEntries[index - 1];
+                        if (!previous || previous.showIcon !== true) return 0;
+                        return root.panelIconPadding;
+                    }
+                    readonly property real nextLeadingPad: {
+                        if (root.panelIconPosition !== "left") return 0;
+                        if (!modelData || modelData.showIcon !== true) return 0;
+                        return root.panelIconPadding;
+                    }
+                    readonly property real separatorGap: Math.max(root.panelProviderSpacing,
+                        previousTrailingPad, nextLeadingPad)
+
+                    Item {
+                        id: separatorSlot
                         visible: index > 0 && root.panelProviderSeparator
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: Math.round(22 * root.panelScale)
+                        readonly property real contentScale: Math.max(0.01, compact.fitScale)
+                        readonly property int lineWidth: Math.max(1,
+                            Math.round(root.panelSeparatorWidth / contentScale))
+                        Layout.preferredWidth: lineWidth
+                        Layout.fillHeight: true
                         Layout.alignment: Qt.AlignVCenter
-                        color: Qt.rgba(1, 1, 1, 0.10)
+                        Layout.leftMargin: separatorGap - previousTrailingPad
+                        Layout.rightMargin: separatorGap - nextLeadingPad
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: separatorSlot.lineWidth
+                            height: Math.max(2, Math.round(Math.min(
+                                compact.height * root.panelSeparatorHeight / 100,
+                                compact.height) / separatorSlot.contentScale))
+                            color: Qt.rgba(1, 1, 1, 0.10)
+                        }
                     }
 
                     PanelEntry {
                         Layout.alignment: Qt.AlignVCenter
+                        Layout.leftMargin: index > 0 && !root.panelProviderSeparator
+                            ? Math.max(0, root.panelProviderSpacing
+                                - previousTrailingPad - nextLeadingPad) : 0
                         entry: modelData
                         iconFile: root.providerIcon(modelData.provider)
                         iconPx: Math.max(8, Math.round(12 * root.panelScale * root.panelIconScale))

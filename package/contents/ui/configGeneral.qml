@@ -48,6 +48,8 @@ KCM.SimpleKCM {
     property alias cfg_panelIconPadding: panelIconPaddingSpin.value
     property alias cfg_panelProviderSpacing: panelProviderSpacingSpin.value
     property alias cfg_panelProviderSeparator: panelProviderSeparatorCheck.checked
+    property alias cfg_panelSeparatorWidth: panelSeparatorWidthSpin.value
+    property alias cfg_panelSeparatorHeight: panelSeparatorHeightSpin.value
     property string cfg_panelWindowLabelPosition: "left"
     property string cfg_panelWindowLabelAlign: "center"
     property alias cfg_panelCaptionScale: panelCaptionSizeSpin.value
@@ -1416,8 +1418,9 @@ KCM.SimpleKCM {
 
             Label {
                 text: page.tr("Icon position")
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 190
                 horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
             }
@@ -1440,8 +1443,9 @@ KCM.SimpleKCM {
 
             Label {
                 text: page.tr("Icon padding, px")
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 190
                 horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
             }
@@ -1455,8 +1459,9 @@ KCM.SimpleKCM {
 
             Label {
                 text: page.tr("Provider spacing, px")
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 190
                 horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
             }
@@ -1470,14 +1475,48 @@ KCM.SimpleKCM {
 
             Label {
                 text: page.tr("Line between providers")
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 190
                 horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
                 font: Kirigami.Theme.smallFont
                 opacity: 0.7
             }
             CheckBox {
                 id: panelProviderSeparatorCheck
                 text: page.tr("Show")
+            }
+
+            Label {
+                text: page.tr("Separator width, px")
+                Layout.preferredWidth: 190
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: panelSeparatorWidthSpin
+                Layout.preferredWidth: 110
+                from: 1
+                to: 40
+                value: 1
+            }
+
+            Label {
+                text: page.tr("Separator height, %")
+                Layout.preferredWidth: 190
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                opacity: 0.7
+            }
+            NoWheelSpinBox {
+                id: panelSeparatorHeightSpin
+                Layout.preferredWidth: 110
+                from: 10
+                to: 100
+                stepSize: 5
+                value: 60
             }
 
             Label {
@@ -1760,7 +1799,8 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: page.tr("Padding, px")
+                    text: page.tr("Edge padding, px")
+                    wrapMode: Text.Wrap
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }
@@ -2077,7 +2117,8 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: 170
                 spacing: 2
                 Label {
-                    text: page.tr("Padding, px")
+                    text: page.tr("Edge padding, px")
+                    wrapMode: Text.Wrap
                     font: Kirigami.Theme.smallFont
                     opacity: 0.7
                 }

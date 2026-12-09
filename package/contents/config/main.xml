@@ -106,6 +106,18 @@
             <label>Show a separator between providers in the panel.</label>
             <default>true</default>
         </entry>
+        <entry name="panelSeparatorWidth" type="Int">
+            <label>Panel provider separator width, pixels.</label>
+            <default>1</default>
+            <min>1</min>
+            <max>40</max>
+        </entry>
+        <entry name="panelSeparatorHeight" type="Int">
+            <label>Panel provider separator height, percent of the widget.</label>
+            <default>60</default>
+            <min>10</min>
+            <max>100</max>
+        </entry>
         <entry name="panelWindowLabelPosition" type="String">
             <label>Panel limit name position: above, left, right, below, hidden.</label>
             <default>above</default>
@@ -213,7 +225,7 @@
             <default>inline</default>
         </entry>
         <entry name="panelPadding" type="Int">
-            <label>Panel padding, pixels.</label>
+            <label>Widget edge padding in the panel, pixels.</label>
             <default>7</default>
             <min>0</min>
             <max>20</max>
