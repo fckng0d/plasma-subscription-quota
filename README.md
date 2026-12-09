@@ -102,13 +102,30 @@ Auto-refresh can be disabled in the settings. In that mode the widget makes no
 network requests, shows the last cached data and refreshes only when you press
 Refresh in the popup.
 
-Provider endpoints are unofficial:
+The widget calls the providers' own endpoints:
 
 - OpenCode: `https://opencode.ai/zen/go/v1/usage`
 - ChatGPT: `https://chatgpt.com/backend-api/wham/usage`
-- OAuth: `https://auth.openai.com/oauth/token`
+- OAuth token refresh: `https://auth.openai.com/oauth/token`
 
-They can change without notice.
+These are the addresses their own clients use. They are not a documented public
+API, so their responses can change without notice.
+
+## Security
+
+- Keys and OAuth tokens go only to the provider that issued them, over HTTPS.
+  There is no intermediate server and no telemetry.
+- `connections.json` uses mode `600` and is replaced atomically. Tokens are
+  stored in plain text, not in KWallet or another keyring. Any process running
+  as your user can read them.
+- The ChatGPT access token and refresh token are not passed on the command line:
+  the access token goes in headers on stdin, the refresh token is read from a
+  temporary `600` file.
+- When you save an OpenCode key in settings, it is passed to a short-lived local
+  helper process, so it is briefly visible in that process's arguments.
+- ChatGPT sign-in uses PKCE, a random `state` and a localhost-only callback.
+- The public OAuth client id belongs to a third-party application; see
+  Limitations.
 
 ## Language
 
@@ -146,7 +163,8 @@ History is stored locally in:
 
 Samples are recorded during normal refreshes. The chart shows percentage points
 burned per day. A rolling window can exceed 100% per day when it resets several
-times. The provider endpoints expose quota percentages only, so token counts and
+times. Quota left unspent when a window resets is not counted as usage. The
+provider endpoints expose quota percentages only, so token counts and
 API cost are not available.
 
 The provider APIs do not expose historical usage, so the chart starts from the
@@ -263,7 +281,7 @@ update-translations.sh
 
 - ChatGPT OAuth uses the public client id of a third-party application. Check
   OpenAI's terms before publishing or redistributing it.
-- Provider APIs are unofficial, so they can break when the services change.
+- Provider APIs are undocumented, so they can break when the services change.
 - A Plasma panel has a fixed thickness. Tall vertical layouts are scaled down to
   fit.
 - Provider names and icons are trademarks of their respective owners and are

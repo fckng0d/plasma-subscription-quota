@@ -86,7 +86,9 @@ def _delta(previous: dict, current: dict, reset: bool) -> float:
     if before < 0 or after < 0:
         return 0.0
     if reset:
-        return max(0.0, before) + max(0.0, 100.0 - after)
+        # The old window's leftover is not usage: a window can end with quota
+        # unspent. Count only what the new window has already used.
+        return max(0.0, 100.0 - after)
     if after <= before:
         return before - after
     return 0.0
@@ -94,11 +96,6 @@ def _delta(previous: dict, current: dict, reset: bool) -> float:
 
 def _migrate(samples: list[dict]) -> None:
     for index, item in enumerate(samples):
-        if "burned" in item:
-            item.setdefault("gap", False)
-            item.setdefault("gap_from", 0)
-            item.setdefault("reset_at", "")
-            continue
         if index == 0:
             item.update(burned=0.0, gap=False, gap_from=0, reset_at="")
             continue

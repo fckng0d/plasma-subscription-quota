@@ -21,6 +21,7 @@
 #   subscription-quota --json --force
 #                                 refresh and ignore the pause after an error
 set -u
+umask 077
 
 CONNECTIONS="${SUBSCRIPTION_QUOTA_CONNECTIONS:-$HOME/.config/subscription-quota/connections.json}"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/subscription-quota"
@@ -265,12 +266,17 @@ elif [ "$provider" = "openai" ]; then
 
     if [ -n "$refresh" ] && [ $(( now * 1000 + 60000 )) -ge "$expires" ]; then
         refresh_resp=$(mktemp "$CACHE_DIR/.refresh.XXXXXX")
-        refresh_code=$(curl -sS --max-time 15 -o "$refresh_resp" -w '%{http_code}' \
+        refresh_token_file=$(mktemp "$CACHE_DIR/.rtoken.XXXXXX")
+        chmod 600 "$refresh_token_file"
+        printf '%s' "$refresh" > "$refresh_token_file"
+        refresh_code=$(curl -sS --max-time 15 --proto '=https' --max-filesize 1048576 \
+            -A 'subscription-quota' -o "$refresh_resp" -w '%{http_code}' \
             -X POST -H 'Content-Type: application/x-www-form-urlencoded' \
             --data-urlencode 'grant_type=refresh_token' \
-            --data-urlencode "refresh_token=$refresh" \
+            --data-urlencode "refresh_token@$refresh_token_file" \
             --data-urlencode 'client_id=app_EMoamEEZ73f0CkXaXp7hrann' \
             'https://auth.openai.com/oauth/token' 2>/dev/null)
+        rm -f "$refresh_token_file"
         if [ "$refresh_code" = "200" ]; then
             access=$(jq -r '.access_token // ""' "$refresh_resp" 2>/dev/null)
             new_refresh=$(jq -r '.refresh_token // ""' "$refresh_resp" 2>/dev/null)
@@ -308,7 +314,8 @@ code=$({
     if [ -n "$account" ]; then
         printf 'ChatGPT-Account-Id: %s\n' "$account"
     fi
-} | curl -sS --max-time 10 -H @- -D "$headers" -o "$resp" -w '%{http_code}' "$URL" 2>/dev/null)
+} | curl -sS --max-time 10 --proto '=https' --max-filesize 1048576 \
+    -A 'subscription-quota' -H @- -D "$headers" -o "$resp" -w '%{http_code}' "$URL" 2>/dev/null)
 curl_rc=$?
 
 retry_after=$(awk 'BEGIN{IGNORECASE=1} /^retry-after:/ {gsub(/\r/,"",$2); print $2}' "$headers" 2>/dev/null | tail -1)
